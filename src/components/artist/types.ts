@@ -1,5 +1,5 @@
 import type { ArtistAlbum } from '../../features/artist/types.ts'
-import type { Track } from '../../types/domain.ts'
+import type { EntityId, Track } from '../../types/domain.ts'
 
 export interface ArtistCoverProps {
     src: string | null
@@ -13,4 +13,5 @@ export interface ArtistLinksProps {
 
 export interface ArtistAlbumsProps {
     albums: ArtistAlbum[]
+    artistId: EntityId
 }

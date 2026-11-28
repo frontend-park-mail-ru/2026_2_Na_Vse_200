@@ -2,10 +2,9 @@ import { createElement } from '@navse200/my-react'
 import { ArtistCover } from './ArtistCover.tsx'
 import type { ArtistAlbumsProps } from './types.ts'
 import { albumArtistHref } from '../../features/music/catalog.ts'
-import type { EntityId } from '../../types/domain.ts'
 import './ArtistAlbums.scss'
 
-export const ArtistAlbums = ({ albums, artistId }: ArtistAlbumsProps & { artistId: EntityId }) => {
+export const ArtistAlbums = ({ albums, artistId }: ArtistAlbumsProps) => {
     if (!albums.length) return <p className="artist-albums__empty">У исполнителя пока нет альбомов.</p>
 
     return (

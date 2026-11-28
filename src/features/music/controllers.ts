@@ -14,6 +14,8 @@ interface SearchState {
     offset: number
 }
 
+const searchDebounceMs = 400
+
 const emptyResults = (): SearchResults => ({
     tracks: [],
     artists: [],
@@ -88,7 +90,8 @@ export function createSearch(allowEmpty = false) {
 
     return {
         ...store,
-        load,
+        load: (query: string, kind: SearchKind) => load(query, kind),
+        loadDebounced: (query: string, kind: SearchKind) => load(query, kind, searchDebounceMs),
         reset() {
             cancel()
             store.setState(initial())
