@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '../components/ui/LoadingSkeleton.tsx'
 import type { VNode } from '@navse200/my-react'
 import { createElement, render } from '@navse200/my-react'
 import { createPlayer } from '../shared/audio/player.ts'
@@ -116,10 +117,10 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
         queue = route === 'artist' ? (currentArtist?.tracks ?? []) : catalog.tracks
         const activeTrack = selectedTrack ?? queue.find(track => track.id === activeTrackId) ?? queue[0]
         if (activeTrack) activeTrackId = activeTrack.id
-        const needsSession = ['home', 'profile', 'artist'].includes(route)
+        const needsSession = ['profile', 'artist'].includes(route)
         const data = route === 'artist' ? screen : catalog
         const offline = !connectionAvailable() || status === 'offline' || data.offline
-        player.setTrack(needsSession ? activeTrack : undefined)
+        player.setTrack(needsSession || route === 'home' ? activeTrack : undefined)
         document.title = `${titles[route] ?? titles['not-found']} — На все 200`
 
         const trackProps = {
@@ -175,7 +176,9 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
                         </button>
                     </main>
                 ) : (
-                    <main className="session-loading" aria-label="Загрузка" aria-busy="true" />
+                    <main className="session-loading">
+                        <LoadingSkeleton label="Проверяем сессию" />
+                    </main>
                 )
         } else {
             page = (
@@ -222,6 +225,14 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
         const match = router.findRoute(router.getCurrentUrl().pathname)
         const route = match?.value
         if (!['home', 'profile', 'artist'].includes(route ?? '')) return
+        if (route === 'home') {
+            if (session.getState().status === 'idle') {
+                void session.restore().then(() => syncRoute())
+                return
+            }
+            if (appStore.getState().status === 'idle') void appStore.loadCatalog()
+            return
+        }
         const { user, status } = session.getState()
         if (status === 'idle') {
             void session.restore().then(() => syncRoute())

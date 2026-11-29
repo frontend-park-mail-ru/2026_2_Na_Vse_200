@@ -34,7 +34,11 @@ export function AppLayout({
                 if (event.key === 'Escape') setQueueOpen(false)
             }}
         >
-            <button className="app-shell__skip-link" type="button" onClick={() => document.getElementById('main-content')?.focus()}>
+            <button
+                className="app-shell__skip-link"
+                type="button"
+                onClick={() => document.getElementById('main-content')?.focus()}
+            >
                 К содержимому
             </button>
             <Sidebar className="app-shell__sidebar" route={route} user={user} />
