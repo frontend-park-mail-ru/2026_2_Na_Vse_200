@@ -1,0 +1,182 @@
+import { createElement } from '@navse200/my-react'
+import { artistFeature } from '../features/artist/feature.ts'
+import type { ArtistPageProps } from '../features/artist/types.ts'
+import type { AlbumDetail, SearchKind } from '../features/music/api.ts'
+import type { createSearch } from '../features/music/controllers.ts'
+import type { createPlaylists, Playlist } from '../features/music/playlists.ts'
+import { AlbumPage } from '../pages/AlbumPage.tsx'
+import { AuthPage } from '../pages/AuthPage.tsx'
+import { HomePage } from '../pages/HomePage.tsx'
+import { LibraryPage } from '../pages/LibraryPage.tsx'
+import { NotFoundPage } from '../pages/NotFoundPage.tsx'
+import { PlaylistPage } from '../pages/PlaylistPage.tsx'
+import { ProfilePage } from '../pages/ProfilePage.tsx'
+import { SearchPage } from '../pages/SearchPage.tsx'
+import { TrackCollectionPage } from '../pages/TrackCollectionPage.tsx'
+import type { CatalogStatus, Track } from '../types/domain.ts'
+import type { createAccountActions } from './accountActions.tsx'
+import type { createPlaylistActions } from './playlistActions.tsx'
+import type { getAppLocation } from './router.ts'
+import type { SessionState } from './session.ts'
+import type { appStore } from './store.ts'
+
+interface CollectionRoute<Detail> {
+    detail: Detail | null
+    status: CatalogStatus
+    error: string
+    onRetry: () => void
+}
+
+interface Props {
+    location: ReturnType<typeof getAppLocation>
+    session: SessionState
+    account: ReturnType<typeof createAccountActions>
+    offline: boolean
+    catalog: ReturnType<typeof appStore.getState>
+    artist: ArtistPageProps['artist']
+    album: CollectionRoute<AlbumDetail>
+    playlist: CollectionRoute<Playlist>
+    library: ReturnType<ReturnType<typeof createPlaylists>['getState']>
+    playlistActions: ReturnType<typeof createPlaylistActions>
+    favorites: { tracks: Track[]; count: number; status: CatalogStatus }
+    search: {
+        state: ReturnType<ReturnType<typeof createSearch>['getState']>
+        onChange: (query: string, tab: SearchKind) => void
+        onMore: () => void
+        onRetry: () => void
+    }
+    trackList: Pick<ArtistPageProps, 'tracksStatus' | 'tracksError' | 'onTracksRetry'> & {
+        activeTrack?: Track
+        onTrackSelect: (track: Track) => void
+    }
+    onPlay: (track: Track, tracks: Track[]) => void
+    onLibraryRetry: () => void
+}
+
+export function RoutePage({
+    location,
+    session,
+    account,
+    offline,
+    catalog,
+    artist,
+    album,
+    playlist,
+    library,
+    playlistActions,
+    favorites,
+    search,
+    trackList,
+    onPlay,
+    onLibraryRetry,
+}: Props) {
+    const { route, id, url } = location
+    const { user, pending } = session
+    const collectionProps = { activeTrack: trackList.activeTrack, onPlay }
+    const playlistNotice = library.notice?.href === url.pathname ? library.notice.message : ''
+
+    switch (route) {
+        case 'home':
+            return <HomePage {...catalog} {...trackList} />
+        case 'artist':
+            return <artistFeature.Page artist={artist} artistId={id} {...trackList} offline={offline} />
+        case 'album':
+            return (
+                <AlbumPage
+                    album={album.detail}
+                    status={album.status}
+                    error={album.error}
+                    onRetry={album.onRetry}
+                    {...collectionProps}
+                />
+            )
+        case 'playlist':
+            return (
+                <PlaylistPage
+                    playlist={playlist.detail}
+                    status={playlist.status}
+                    error={playlist.error}
+                    notice={playlistNotice}
+                    loginHref={user ? undefined : `/login?next=${encodeURIComponent(url.pathname)}`}
+                    onRetry={playlist.onRetry}
+                    onAdd={playlistActions.addTracks}
+                    onEdit={playlistActions.edit}
+                    onDelete={playlistActions.remove}
+                    onRemoveTrack={playlistActions.removeTrack}
+                    {...collectionProps}
+                />
+            )
+        case 'library':
+            return (
+                <LibraryPage
+                    playlists={user ? library.items : []}
+                    favoriteCount={favorites.count}
+                    notice={playlistNotice}
+                    onCreate={user ? playlistActions.create : undefined}
+                    loading={Boolean(user && library.status === 'loading')}
+                    error={library.error}
+                    onRetry={onLibraryRetry}
+                />
+            )
+        case 'favorites':
+            return (
+                <TrackCollectionPage
+                    title="Избранное"
+                    kind="favorites"
+                    tracks={favorites.tracks}
+                    count={favorites.count}
+                    status={favorites.status}
+                    guest={!user}
+                    {...collectionProps}
+                />
+            )
+        case 'search':
+            return (
+                <SearchPage
+                    results={search.state.results}
+                    status={search.state.status}
+                    error={search.state.error}
+                    loadingMore={search.state.loadingMore}
+                    onMore={search.onMore}
+                    onRetry={search.onRetry}
+                    initialQuery={url.searchParams.get('q') ?? ''}
+                    initialTab={url.searchParams.get('type')}
+                    onSearchChange={search.onChange}
+                    {...collectionProps}
+                />
+            )
+        case 'profile':
+            return user ? (
+                <fieldset className="offline-auth" disabled={offline}>
+                    <ProfilePage
+                        user={user}
+                        onUserUpdated={account.updateUser}
+                        onSessionExpired={account.expired}
+                        onAccountClosed={account.closeAccount}
+                        onLogout={account.confirmSignOut}
+                        authAction={pending}
+                    />
+                </fieldset>
+            ) : (
+                <p role="status">Профиль не сохранён. Подключитесь к интернету и войдите.</p>
+            )
+        case 'login':
+        case 'signup':
+            return (
+                <fieldset className="offline-auth" disabled={offline}>
+                    {route === 'login' ? (
+                        <AuthPage
+                            key="login"
+                            mode="login"
+                            notice={account.getNotice()}
+                            onAuthenticated={account.authenticated}
+                        />
+                    ) : (
+                        <AuthPage key="signup" mode="signup" onRegistered={account.authenticated} />
+                    )}
+                </fieldset>
+            )
+        case 'not-found':
+            return <NotFoundPage />
+    }
+}
