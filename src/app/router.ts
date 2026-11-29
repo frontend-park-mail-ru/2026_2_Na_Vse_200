@@ -31,7 +31,7 @@ const routeMeta: Record<AppRoute, { title: string; needsSession: boolean }> = {
     'not-found': { title: 'Страница не найдена', needsSession: false },
 }
 
-export const createAppRouter = () => new VanillaRouter({ type: 'history', routes })
+export const createAppRouter = () => new VanillaRouter({ routes })
 
 export function getAppLocation(router: VanillaRouter) {
     const url = router.getCurrentUrl()

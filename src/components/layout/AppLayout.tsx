@@ -44,7 +44,7 @@ export function AppLayout({
                 onClick={() => document.getElementById('main-content')?.focus()}
             >
                 К содержимому
-            </a>
+            </button>
             <Sidebar
                 className="app-shell__sidebar"
                 route={route}
