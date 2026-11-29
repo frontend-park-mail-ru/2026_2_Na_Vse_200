@@ -194,14 +194,14 @@ export function Player({
                             <img className="player__image player__reaction-image" src={heartIcon} alt="" />
                         </button>
                     </div>
-                    <p className="player__status" role="status">
+                    {/* <p className="player__status" role="status">
                         {playback.error ||
                             (playback.loading
                                 ? connectionAvailable()
                                     ? 'Ожидаем аудио…'
                                     : 'Буфер закончился. Подключитесь к интернету для продолжения.'
                                 : '')}
-                    </p>
+                    </p> */}
                 </div>
                 <div className="player__extra">
                     <button
