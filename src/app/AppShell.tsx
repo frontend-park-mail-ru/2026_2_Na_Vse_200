@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '../components/ui/LoadingSkeleton.tsx'
 import { createElement } from '@navse200/my-react'
 import type { Child } from '@navse200/my-react'
 import { AppLayout } from '../components/layout/AppLayout.tsx'
@@ -44,7 +45,11 @@ export function AppShell({
                 </main>
             )
         } else if (sessionStatus === 'idle' || sessionStatus === 'loading') {
-            content = <main className="session-loading" aria-label="Загрузка" aria-busy="true" />
+            content = (
+                <main className="session-loading">
+                    <LoadingSkeleton label="Проверяем сессию" />
+                </main>
+            )
         }
     }
 

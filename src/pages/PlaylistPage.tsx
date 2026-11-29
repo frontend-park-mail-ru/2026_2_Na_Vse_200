@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '../components/ui/LoadingSkeleton.tsx'
 import { createElement } from '@navse200/my-react'
 import { CatalogEmpty } from '../components/music/CatalogEmpty.tsx'
 import type { Playlist } from '../features/music/playlists.ts'
@@ -60,7 +61,7 @@ export function PlaylistPage({
             />
         )
     }
-    if (status === 'loading') return <CatalogEmpty title="Загружаем плейлист…" />
+    if (status === 'loading') return <LoadingSkeleton label="Загружаем плейлист" />
     return (
         <CatalogEmpty title={status === 'error' ? error : 'Плейлист не найден'}>
             {status === 'error' && (

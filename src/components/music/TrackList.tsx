@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '../ui/LoadingSkeleton.tsx'
 import { createElement, useState } from '@navse200/my-react'
 import { Icon } from '../ui/Icon.tsx'
 import { ArtistCover } from '../artist/ArtistCover.tsx'
@@ -42,12 +43,7 @@ export function TrackList<T extends Track>({
     onRemove,
 }: Props<T>) {
     const [menuTrack, setMenuTrack] = useState<Track['id'] | null>(null)
-    if (status === 'loading')
-        return (
-            <p className="track-list-message" aria-live="polite">
-                Загружаем треки…
-            </p>
-        )
+    if (status === 'loading') return <LoadingSkeleton label="Загружаем треки" />
     if (status === 'error')
         return (
             <div className="track-list-message" role="alert">

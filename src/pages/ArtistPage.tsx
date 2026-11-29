@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '../components/ui/LoadingSkeleton.tsx'
 import { createElement, useState } from '@navse200/my-react'
 import chevronSmall from '../assets/artist/figma/chevron-small.svg'
 import playIcon from '../assets/artist/figma/listen-play.svg'
@@ -27,7 +28,7 @@ export function ArtistPage({
         return (
             <section className="artist-page artist-page--empty" aria-live="polite">
                 {tracksStatus === 'loading' ? (
-                    <p>Загружаем исполнителя…</p>
+                    <LoadingSkeleton label="Загружаем исполнителя" />
                 ) : (
                     <div role="alert">
                         <p>{tracksError}</p>

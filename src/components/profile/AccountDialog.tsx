@@ -1,8 +1,10 @@
 import { createElement, useState } from '@navse200/my-react'
 import { AccountError, changeAccount } from '../../features/profile/account.ts'
+import { login } from '../../features/auth/api.ts'
 import { validateAccount } from '../../features/profile/validation.ts'
 import type { AccountAction, AccountValues } from '../../features/profile/types.ts'
 import type { AccountDialogProps, AccountDialogState, AccountField } from './AccountDialog.types.ts'
+import { PasswordToggle } from '../ui/PasswordToggle.tsx'
 import { Modal } from '../modal/Modal.tsx'
 import { modals } from '../modal/manager.ts'
 import './AccountDialog.scss'
@@ -34,6 +36,8 @@ export const AccountDialog = ({ action, user, onSuccess, onExpired }: AccountDia
         pending: false,
     })
 
+    const [visiblePasswords, setVisiblePasswords] = useState<Record<string, boolean>>({})
+
     const change = (event: Event) => {
         const input = event.currentTarget as HTMLInputElement
         const name = input.name as keyof AccountValues
@@ -62,7 +66,11 @@ export const AccountDialog = ({ action, user, onSuccess, onExpired }: AccountDia
             const values: Record<string, string> = { current_password: state.values.current_password }
             if (action === 'email') values.email = email
             if (action === 'password') values.new_password = state.values.new_password
-            const updated = await changeAccount(user, action, values)
+            let updated = await changeAccount(user, action, values)
+            if (action === 'password' && user.email) {
+                // The server revokes the old session after a password change.
+                updated = await login({ email: user.email, password: values.new_password }).catch(() => undefined)
+            }
             if (!form.isConnected) return
             modals.close()
             onSuccess(updated)
@@ -87,25 +95,37 @@ export const AccountDialog = ({ action, user, onSuccess, onExpired }: AccountDia
     const renderField = (field: AccountField, index: number) => {
         const id = 'account-' + field.name
         const error = state.errors[field.name]
+        const password = field.type === 'password'
+        const visible = Boolean(visiblePasswords[field.name])
         return (
             <div className="account-dialog__field" key={field.name}>
                 <label className="account-dialog__label" htmlFor={id}>
                     {field.label}
                 </label>
-                <input
-                    className="account-dialog__input"
-                    id={id}
-                    name={field.name}
-                    type={field.type}
-                    autoComplete={field.autoComplete}
-                    value={state.values[field.name]}
-                    autoFocus={index === 0}
-                    required
-                    disabled={state.pending}
-                    aria-invalid={error ? 'true' : 'false'}
-                    aria-describedby={error ? id + '-error' : undefined}
-                    onInput={change}
-                />
+                <div className={password ? 'password-control' : undefined}>
+                    <input
+                        className="account-dialog__input"
+                        id={id}
+                        name={field.name}
+                        type={password && visible ? 'text' : field.type}
+                        autoComplete={field.autoComplete}
+                        value={state.values[field.name]}
+                        autoFocus={index === 0}
+                        required
+                        disabled={state.pending}
+                        aria-invalid={error ? 'true' : 'false'}
+                        aria-describedby={error ? id + '-error' : undefined}
+                        onInput={change}
+                    />
+                    {password && (
+                        <PasswordToggle
+                            inputId={id}
+                            visible={visible}
+                            disabled={state.pending}
+                            onToggle={() => setVisiblePasswords(previous => ({ ...previous, [field.name]: !visible }))}
+                        />
+                    )}
+                </div>
                 <p className="account-dialog__error" id={id + '-error'} role="alert">
                     {error}
                 </p>
