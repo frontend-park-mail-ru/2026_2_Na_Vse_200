@@ -1,13 +1,41 @@
 import { VanillaRouter } from '../shared/lib/VanillaRouter.ts'
+import { ARTIST_ROUTE } from '../features/artist/route.ts'
 
-export const createAppRouter = () =>
-    new VanillaRouter({
-        routes: {
-            '/': 'home',
-            '/profile': 'profile',
-            '/signup': 'signup',
-            '/login': 'login',
-            '/artists/:id': 'artist',
-            '*': 'not-found',
-        },
-    })
+const routes = {
+    '/': 'home',
+    '/profile': 'profile',
+    '/signup': 'signup',
+    '/login': 'login',
+    [ARTIST_ROUTE.path]: ARTIST_ROUTE.name,
+    '/albums/:id': 'album',
+    '/search': 'search',
+    '/library': 'library',
+    '/playlists/:id': 'playlist',
+    '/favorites': 'favorites',
+    '*': 'not-found',
+} as const
+
+type AppRoute = (typeof routes)[keyof typeof routes]
+
+const routeMeta: Record<AppRoute, { title: string; needsSession: boolean }> = {
+    home: { title: 'Главная', needsSession: true },
+    profile: { title: 'Профиль', needsSession: true },
+    artist: { title: ARTIST_ROUTE.title, needsSession: true },
+    album: { title: 'Альбом', needsSession: true },
+    search: { title: 'Поиск', needsSession: true },
+    library: { title: 'Медиатека', needsSession: true },
+    playlist: { title: 'Плейлист', needsSession: true },
+    favorites: { title: 'Избранное', needsSession: true },
+    login: { title: 'Вход', needsSession: false },
+    signup: { title: 'Регистрация', needsSession: false },
+    'not-found': { title: 'Страница не найдена', needsSession: false },
+}
+
+export const createAppRouter = () => new VanillaRouter({ type: 'history', routes })
+
+export function getAppLocation(router: VanillaRouter) {
+    const url = router.getCurrentUrl()
+    const match = router.findRoute(url.pathname)
+    const route = match && Object.hasOwn(routeMeta, match.value) ? (match.value as AppRoute) : 'not-found'
+    return { route, url, id: match?.params.id ?? '', ...routeMeta[route] }
+}

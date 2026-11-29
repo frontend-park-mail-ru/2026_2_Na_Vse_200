@@ -1,31 +1,26 @@
-import type { VNode } from '@navse200/my-react'
 import { createElement, render } from '@navse200/my-react'
-import { createPlayer } from '../shared/audio/player.ts'
-import { connectionAvailable, observeConnection, subscribeConnection } from '../shared/offline/network.ts'
-import { artistFeature } from '../features/artist/feature.ts'
-import { getCacheScope } from '../shared/offline/storage.ts'
-import { appStore } from './store.ts'
-import { createSession } from './session.ts'
-import { favorites } from '../features/music/favorites.ts'
-import { AppLayout } from '../components/layout/AppLayout.tsx'
-import { ModalHost } from '../components/modal/ModalHost.tsx'
 import { modals } from '../components/modal/manager.ts'
-import { HomePage } from '../pages/HomePage.tsx'
-import { ProfilePage } from '../pages/ProfilePage.tsx'
-import { LogoutDialog } from '../components/profile/LogoutDialog.tsx'
-import { AuthPage } from '../pages/AuthPage.tsx'
-import { NotFoundPage } from '../pages/NotFoundPage.tsx'
-import type { User, Track, EntityId } from '../types/domain.ts'
+import { artistFeature } from '../features/artist/feature.ts'
+import type { SearchKind } from '../features/music/api.ts'
+import { createAlbum, createSearch } from '../features/music/controllers.ts'
+import { favorites } from '../features/music/favorites.ts'
+import { createPlaylists } from '../features/music/playlists.ts'
+import { createPlayer } from '../shared/audio/player.ts'
 import type { VanillaRouter } from '../shared/lib/VanillaRouter.ts'
+import { connectionAvailable, observeConnection, subscribeConnection } from '../shared/offline/network.ts'
+import { getCacheScope } from '../shared/offline/storage.ts'
+import type { Track } from '../types/domain.ts'
+import { createAccountActions } from './accountActions.tsx'
+import { AppShell } from './AppShell.tsx'
+import { createPlaybackQueue } from './playbackQueue.ts'
+import { createPlaylistActions } from './playlistActions.tsx'
+import { getAppLocation } from './router.ts'
+import { RoutePage } from './RoutePage.tsx'
+import { createSession } from './session.ts'
+import { appStore } from './store.ts'
 
-const titles: Record<string, string> = {
-    home: 'Главная',
-    profile: 'Профиль',
-    artist: artistFeature.title,
-    login: 'Вход',
-    signup: 'Регистрация',
-    'not-found': 'Страница не найдена',
-}
+const searchKind = (value: string | null): SearchKind =>
+    value === 'tracks' || value === 'artists' || value === 'albums' ? value : 'all'
 
 /**
  * Запускает приложение и подписывает его на изменения данных и маршрута.
@@ -36,192 +31,161 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
     appStore.reset()
     const session = createSession()
     const player = createPlayer()
+    const playback = createPlaybackQueue(player, renderCurrent)
     const artist = artistFeature.createController()
-    void favorites.load(null, true)
-    let disposed = false
-    let notice = ''
-    let selectedTrack: Track | undefined
-    let activeTrackId: EntityId | undefined
-    let queue: Track[] = []
-
-    const resetMusic = () => {
-        selectedTrack = undefined
-        activeTrackId = undefined
+    const playlists = createPlaylists()
+    const albumController = createAlbum()
+    const search = createSearch()
+    const picker = createSearch(true)
+    const playlistActions = createPlaylistActions(playlists, picker, session, router)
+    const account = createAccountActions(session, router, () => {
+        playback.reset()
         appStore.reset()
         artist.reset()
+        albumController.reset()
+    })
+    void favorites.load(null, true)
+    let disposed = false
+    let searchVisit = 0
+
+    const updateSearch = (query: string, tab: SearchKind) => {
+        const params = new URLSearchParams()
+        const trimmedQuery = query.trim()
+        if (trimmedQuery) params.set('q', trimmedQuery)
+        if (tab !== 'all') params.set('type', tab)
+        // Навигация вызвала бы syncRoute и отправила запрос сразу.
+        window.history.replaceState(window.history.state, '', params.size ? `/search?${params}` : '/search')
+        search.loadDebounced(query, tab)
     }
 
-    const authenticated = (user: User) => {
-        const next = router.getCurrentUrl().searchParams.get('next')
-        resetMusic()
-        session.setUser(user)
-        notice = ''
-        router.navigate(next === '/profile' ? next : '/')
-    }
-    const accountClosed = (message: string, path = '/login') => {
-        resetMusic()
-        session.clear()
-        modals.close()
-        notice = message
-        router.navigate(path, { replace: true })
-    }
-    const expired = () => accountClosed('Сессия истекла. Войдите снова.', '/login?next=/profile')
-    const signOut = async () => {
-        if (!connectionAvailable()) throw new Error('Для выхода из аккаунта подключитесь к интернету.')
-        if (!(await session.signOut())) {
-            throw new Error(session.getState().error || 'Не удалось выйти из аккаунта. Попробуйте ещё раз.')
-        }
-        resetMusic()
-        modals.close()
-        notice = ''
-        router.navigate('/', { replace: true })
-    }
-    const confirmSignOut = () => modals.open(<LogoutDialog onConfirm={signOut} />)
-    const selectTrack = (track: Track) => {
-        selectedTrack = track
-        activeTrackId = track.id
-        renderCurrent()
-        void player.play()
-    }
-    player.setOnEnded(() => {
-        const index = queue.findIndex(track => track.id === activeTrackId)
-        if (queue.length > 1) selectTrack(queue[(index + 1) % queue.length])
-    })
+    const retryFavorites = () => void favorites.load(session.getState().user?.id ?? null, true)
     const retry = async () => {
         await session.restore()
         if (disposed) return
         retryFavorites()
         if (session.getState().status === 'ready') {
             appStore.setState({ status: 'idle', offline: false })
+            playlists.refresh()
         }
         syncRoute(true)
         renderCurrent()
     }
 
-    const retryArtist = () => {
-        const match = router.findRoute(router.getCurrentUrl().pathname)
-        void artist.load(match?.params.id ?? '', getCacheScope())
-    }
-    const retryFavorites = () => void favorites.load(session.getState().user?.id ?? null, true)
-
-    const renderCurrent = () => {
+    function renderCurrent() {
         if (disposed) return
-        const { user, status, error, pending } = session.getState()
-        const match = router.findRoute(router.getCurrentUrl().pathname)
-        const route = match?.value ?? 'not-found'
+        const location = getAppLocation(router)
+        const { route, id, title, needsSession } = location
+        const sessionState = session.getState()
+        const { user, status, error } = sessionState
         const catalog = appStore.getState()
         const favoriteState = favorites.getState()
-        const screen = artist.getState()
-        const currentArtist = screen.id === match?.params.id ? screen.artist : undefined
-        queue = route === 'artist' ? (currentArtist?.tracks ?? []) : catalog.tracks
-        const activeTrack = selectedTrack ?? queue.find(track => track.id === activeTrackId) ?? queue[0]
-        if (activeTrack) activeTrackId = activeTrack.id
-        const needsSession = ['home', 'profile', 'artist'].includes(route)
-        const data = route === 'artist' ? screen : catalog
-        const offline = !connectionAvailable() || status === 'offline' || data.offline
-        player.setTrack(needsSession ? activeTrack : undefined)
-        document.title = `${titles[route] ?? titles['not-found']} — На все 200`
+        const library = playlists.getState()
+        const artistState = artist.getState()
+        const albumState = albumController.getState()
+        const searchState = search.getState()
 
-        const trackProps = {
-            activeTrack,
-            onTrackSelect: selectTrack,
-            tracksStatus: data.status === 'idle' ? ('loading' as const) : data.status,
-            tracksError: data.error,
-            onTracksRetry: route === 'artist' ? retryArtist : appStore.loadCatalog,
+        const currentArtist = artistState.id === id ? artistState.artist : undefined
+        const album = albumState.id === id ? albumState.album : null
+        const playlist = user && library.detailId === id ? library.detail : null
+        const favoriteTracks = Object.values(favoriteState.tracks).filter(track => favoriteState.ids[String(track.id)])
+        const favoriteCount = Object.values(favoriteState.ids).filter(Boolean).length
+        const routeQueues: Partial<Record<typeof route, Track[]>> = {
+            artist: currentArtist?.tracks ?? [],
+            album: album?.tracks ?? [],
+            search: searchState.results.tracks,
+            playlist: playlist?.tracks ?? [],
+            favorites: favoriteTracks,
         }
-        const pages: Record<string, VNode> = {
-            home: <HomePage {...catalog} {...trackProps} />,
-            artist: (
-                <artistFeature.Page
-                    artist={currentArtist}
-                    artistId={match?.params.id ?? ''}
-                    {...trackProps}
-                    offline={offline}
-                />
-            ),
-            profile: user ? (
-                <fieldset className="offline-auth" disabled={offline}>
-                    <ProfilePage
-                        user={user}
-                        onUserUpdated={session.setUser}
-                        onSessionExpired={expired}
-                        onAccountClosed={accountClosed}
-                        onLogout={confirmSignOut}
-                        authAction={pending}
-                    />
-                </fieldset>
-            ) : (
-                <p role="status">Профиль не сохранён. Подключитесь к интернету и войдите.</p>
-            ),
-            login: <AuthPage key="login" mode="login" notice={notice} onAuthenticated={authenticated} />,
-            signup: <AuthPage key="signup" mode="signup" onRegistered={authenticated} />,
-        }
-        let page = pages[route] ?? <NotFoundPage />
-        if (route === 'login' || route === 'signup') {
-            page = (
-                <fieldset className="offline-auth" disabled={offline}>
-                    {page}
-                </fieldset>
-            )
-        }
-        const waiting = needsSession && ['idle', 'loading', 'error'].includes(status)
-        if (waiting) {
-            page =
-                status === 'error' ? (
-                    <main className="session-loading" role="alert">
-                        <p>{error}</p>
-                        <button type="button" onClick={retry}>
-                            Попробовать ещё раз
-                        </button>
-                    </main>
-                ) : (
-                    <main className="session-loading" aria-label="Загрузка" aria-busy="true" />
-                )
-        } else {
-            page = (
-                <AppLayout
-                    player={player}
-                    tracks={queue}
-                    route={route}
-                    user={user}
-                    onTrackSelect={selectTrack}
-                    activeTrack={activeTrack}
-                    sessionError={error}
-                >
-                    {page}
-                </AppLayout>
-            )
-        }
+        const routeQueue = routeQueues[route] ?? catalog.tracks
+        const { queue, activeTrack } = playback.sync(routeQueue, needsSession)
+        const data = route === 'artist' ? artistState : route === 'album' ? albumState : catalog
+        const offline =
+            !connectionAvailable() ||
+            status === 'offline' ||
+            ((route === 'home' || route === 'artist' || route === 'album') && data.offline)
+        document.title = `${title} — На все 200`
+
+        // Сбрасываем локальное состояние страницы при смене ID или новом входе в поиск.
+        const pageKey = route === 'search' ? `search:${searchVisit}` : `${route}:${id}`
         render(
-            <div className="application">
-                {offline ? (
-                    <div className="offline-banner" role="status">
-                        Нет соединения. Доступны сохранённые экраны; вход и изменения требуют интернета.
-                        <button className="offline-banner__retry" type="button" onClick={retry}>
-                            Проверить соединение
-                        </button>
-                    </div>
-                ) : null}
-                {page}
-                <ModalHost />
-                {favoriteState.error ? (
-                    <div className="favorites-error" role="alert">
-                        {favoriteState.error}
-                        <button className="favorites-error__retry" type="button" onClick={retryFavorites}>
-                            Повторить
-                        </button>
-                    </div>
-                ) : null}
-            </div>,
+            <AppShell
+                layout={{
+                    player,
+                    tracks: queue,
+                    route,
+                    user,
+                    onTrackSelect: playback.selectTrack,
+                    activeTrack,
+                    sessionError: error,
+                    playlists: user ? library.items : [],
+                    favoriteCount,
+                    playlistId: route === 'playlist' ? (playlist?.id ?? id) : undefined,
+                    onCreatePlaylist: user ? playlistActions.create : undefined,
+                }}
+                sessionStatus={status}
+                needsSession={needsSession}
+                offline={offline}
+                onRetry={retry}
+                importMessage={library.importMessage}
+                importFailed={library.importFailed}
+                onRetryImport={playlists.retryImport}
+                favoritesError={favoriteState.error}
+                onRetryFavorites={retryFavorites}
+            >
+                <RoutePage
+                    key={pageKey}
+                    location={location}
+                    session={sessionState}
+                    account={account}
+                    offline={offline}
+                    catalog={catalog}
+                    artist={currentArtist}
+                    album={{
+                        detail: album,
+                        status: albumState.id === id ? albumState.status : 'loading',
+                        error: albumState.error,
+                        onRetry: () => void albumController.load(id),
+                    }}
+                    playlist={{
+                        detail: playlist,
+                        status: library.detailId === id ? library.detailStatus : 'loading',
+                        error: library.detailError,
+                        onRetry: () => void playlists.loadDetail(id),
+                    }}
+                    library={library}
+                    playlistActions={playlistActions}
+                    favorites={{
+                        tracks: favoriteTracks,
+                        count: favoriteCount,
+                        status: favoriteState.status === 'loading' ? 'loading' : 'ready',
+                    }}
+                    search={{
+                        state: searchState,
+                        onChange: updateSearch,
+                        onMore: search.more,
+                        onRetry: search.retry,
+                    }}
+                    trackList={{
+                        activeTrack,
+                        onTrackSelect: track => playback.playFrom(track, routeQueue),
+                        tracksStatus: data.status === 'idle' ? 'loading' : data.status,
+                        tracksError: data.error,
+                        onTracksRetry:
+                            route === 'artist' ? () => void artist.load(id, getCacheScope()) : appStore.loadCatalog,
+                    }}
+                    onPlay={playback.playFrom}
+                    onLibraryRetry={playlists.loadList}
+                />
+            </AppShell>,
             container,
         )
+        modals.afterRender()
     }
 
     const syncRoute = (force = false) => {
         if (disposed) return
-        const match = router.findRoute(router.getCurrentUrl().pathname)
-        const route = match?.value
-        if (!['home', 'profile', 'artist'].includes(route ?? '')) return
+        const { route, id, url, needsSession } = getAppLocation(router)
+        if (!needsSession) return
         const { user, status } = session.getState()
         if (status === 'idle') {
             void session.restore().then(() => syncRoute())
@@ -230,28 +194,50 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
         if (status === 'ready' && !user && route === 'profile') {
             appStore.reset()
             artist.reset()
-            selectedTrack = undefined
+            playback.clearSelectedTrack()
             router.navigate('/login?next=/profile', { replace: true })
             return
         }
         if (status !== 'ready' && status !== 'offline') return
-        if (route === 'home' && appStore.getState().status === 'idle') void appStore.loadCatalog()
-        if (route !== 'artist' || !match?.params.id) return
-        const screen = artist.getState()
-        if (force || screen.id !== match.params.id || screen.status === 'idle')
-            void artist.load(match.params.id, getCacheScope())
+        if (route === 'home' && appStore.getState().status === 'idle') {
+            void appStore.loadCatalog()
+        } else if (route === 'search') {
+            const query = url.searchParams.get('q') ?? ''
+            const kind = searchKind(url.searchParams.get('type'))
+            const loaded = search.getState()
+            if (force || loaded.query !== query.trim() || loaded.kind !== kind) search.load(query, kind)
+        } else if (route === 'artist' && (force || artist.getState().id !== id)) {
+            void artist.load(id, getCacheScope())
+        } else if (route === 'album' && (force || albumController.getState().id !== id)) {
+            void albumController.load(id)
+        } else if (route === 'playlist' && user && (force || playlists.getState().detailId !== id)) {
+            void playlists.loadDetail(id)
+        }
     }
+
     const handleRoute = () => {
         modals.close()
         artist.cancel()
+        const { route, url } = getAppLocation(router)
+        if (route === 'search') searchVisit++
+        else search.cancel()
+        picker.cancel()
+        if (route !== 'album') albumController.cancel()
+        if (route !== 'playlist') playlists.clearDetail()
+        if (playlists.getState().notice?.href !== url.pathname) playlists.clearNotice()
         renderCurrent()
         container.querySelector<HTMLElement>('h1')?.focus()
-        window.scrollTo(0, 0)
+        container.querySelector('.app-shell__content')?.scrollTo(0, 0)
         syncRoute(true)
     }
+
     const sessionChanged = () => {
         const { status, user } = session.getState()
-        if (status === 'ready' || status === 'offline') void favorites.load(user?.id ?? null)
+        if (status === 'ready' || status === 'offline') {
+            if (!user && modals.getState().content) modals.close()
+            playlists.load(user?.id ?? null, status === 'ready')
+            void favorites.load(user?.id ?? null)
+        }
         renderCurrent()
     }
     const connectionChanged = () => {
@@ -262,9 +248,17 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
                 if (!disposed) void retry()
             })
     }
+    const modalChanged = () => {
+        if (!modals.getState().content) picker.cancel()
+        renderCurrent()
+    }
+
     const unsubscribe = [
         session.subscribe(sessionChanged),
-        ...[favorites, player, artist, appStore, modals].map(store => store.subscribe(renderCurrent)),
+        ...[favorites, player, artist, appStore, playlists, albumController, search, picker].map(store =>
+            store.subscribe(renderCurrent),
+        ),
+        modals.subscribe(modalChanged),
         subscribeConnection(connectionChanged),
     ]
     renderCurrent()
@@ -275,6 +269,10 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
         stopObserving()
         session.destroy()
         artist.destroy()
+        playlists.destroy()
+        albumController.cancel()
+        search.cancel()
+        picker.cancel()
         player.dispose()
         router.off('route', handleRoute).destroy()
         modals.close()
