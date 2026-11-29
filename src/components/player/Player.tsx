@@ -50,7 +50,7 @@ function PlayerTimeline({ playback, player }: { playback: PlaybackState; player?
                 disabled={!available || duration <= 0}
                 aria-label="Позиция воспроизведения"
                 style={{
-                    backgroundImage: `linear-gradient(to right, #9f9ac0 ${progress}%, #827676 ${progress}%)`,
+                    backgroundImage: `linear-gradient(to right, var(--color-slider-fill) ${progress}%, var(--color-seek-track) ${progress}%)`,
                 }}
                 onInput={(event: Event) =>
                     player?.seek((Number((event.currentTarget as HTMLInputElement).value) / 100) * duration)
@@ -98,14 +98,14 @@ export function Player({
 
     const toggleLike = () => {
         if (!track) return
-        void favorites.toggle(track.id)
+        void favorites.toggle(track)
         if (!isLiked) setDislikedTracks(previous => ({ ...previous, [track.id]: false }))
     }
 
     const toggleDislike = () => {
         if (!track) return
         setDislikedTracks(previous => ({ ...previous, [track.id]: !isDisliked }))
-        if (!isDisliked && isLiked) void favorites.toggle(track.id)
+        if (!isDisliked && isLiked) void favorites.toggle(track)
     }
 
     const skipButton = (direction: 'previous' | 'next') => {
@@ -194,14 +194,14 @@ export function Player({
                             <img className="player__image player__reaction-image" src={heartIcon} alt="" />
                         </button>
                     </div>
-                    <p className="player__status" role="status">
+                    {/* <p className="player__status" role="status">
                         {playback.error ||
                             (playback.loading
                                 ? connectionAvailable()
                                     ? 'Ожидаем аудио…'
                                     : 'Буфер закончился. Подключитесь к интернету для продолжения.'
                                 : '')}
-                    </p>
+                    </p> */}
                 </div>
                 <div className="player__extra">
                     <button
@@ -236,7 +236,7 @@ export function Player({
                                 player?.setVolume(Number((event.currentTarget as HTMLInputElement).value) / 100)
                             }
                             style={{
-                                backgroundImage: `linear-gradient(to right, #9f9ac0 ${volume}%, #fff ${volume}%)`,
+                                backgroundImage: `linear-gradient(to right, var(--color-slider-fill) ${volume}%, var(--color-white) ${volume}%)`,
                             }}
                         />
                     </div>

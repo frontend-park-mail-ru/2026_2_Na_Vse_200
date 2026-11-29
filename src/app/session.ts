@@ -5,7 +5,7 @@ import type { User } from '../types/domain.ts'
 import { isNetworkError } from '../shared/offline/network.ts'
 import { getSavedUser, rememberUser, restoreUserScope } from '../shared/offline/storage.ts'
 
-interface SessionState {
+export interface SessionState {
     user: User | null
     status: 'idle' | 'loading' | 'ready' | 'offline' | 'error'
     error: string
