@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '../components/ui/LoadingSkeleton.tsx'
 import type { CollectionItem, HomePageProps } from '../types/domain.ts'
 import type { CoverProps, CollectionProps } from './HomePage.types.ts'
 import { createElement, useState } from '@navse200/my-react'
@@ -23,7 +24,6 @@ const Cover = ({ cover, icon = 'music' }: CoverProps) => {
 }
 const CollectionSection = ({ title, items, type, tracksStatus }: CollectionProps) => {
     const emptyMessage = () => {
-        if (tracksStatus === 'loading') return 'Загружаем…'
         if (tracksStatus === 'error') return 'Не удалось загрузить данные.'
         return type === 'artist' ? 'Пока нет исполнителей.' : 'Пока нет альбомов.'
     }
@@ -56,7 +56,11 @@ const CollectionSection = ({ title, items, type, tracksStatus }: CollectionProps
                     </button>
                 )}
             </div>
-            {items.length === 0 && <p className="music-collection__empty">{emptyMessage()}</p>}
+            {tracksStatus === 'loading' ? (
+                <LoadingSkeleton label={title} rows={2} />
+            ) : (
+                items.length === 0 && <p className="music-collection__empty">{emptyMessage()}</p>
+            )}
             <div className={`music-collection__list music-collection__list--${type}`}>
                 {items.slice(0, 4).map(renderCard)}
             </div>

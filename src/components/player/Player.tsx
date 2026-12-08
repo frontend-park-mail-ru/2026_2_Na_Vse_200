@@ -12,7 +12,6 @@ import dislikeIcon from '../../assets/artist/figma/dislike.svg'
 import volumeIcon from '../../assets/artist/figma/volume-exact.svg'
 import './Player.scss'
 import type { AudioPlayer, PlaybackState } from '../../shared/audio/player.ts'
-import { connectionAvailable } from '../../shared/offline/network.ts'
 import { API_ORIGIN } from '../../config.ts'
 
 interface Props {
@@ -194,14 +193,14 @@ export function Player({
                             <img className="player__image player__reaction-image" src={heartIcon} alt="" />
                         </button>
                     </div>
-                    <p className="player__status" role="status">
+                    {/* <p className="player__status" role="status">
                         {playback.error ||
                             (playback.loading
                                 ? connectionAvailable()
                                     ? 'Ожидаем аудио…'
                                     : 'Буфер закончился. Подключитесь к интернету для продолжения.'
                                 : '')}
-                    </p>
+                    </p> */}
                 </div>
                 <div className="player__extra">
                     <button

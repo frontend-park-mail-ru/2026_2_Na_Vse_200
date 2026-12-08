@@ -32,12 +32,12 @@ export const ProfilePage = ({
     const openAccount = (action: AccountAction) => {
         setNotice('')
         const done = (updated?: User) => {
-            if (action !== 'email') {
+            if (action === 'delete' || (action === 'password' && !updated)) {
                 onAccountClosed(action === 'delete' ? 'Аккаунт удалён.' : 'Пароль изменён. Войдите с новым паролем.')
                 return
             }
             if (updated) onUserUpdated(updated)
-            setNotice('E-mail изменён')
+            setNotice(action === 'password' ? 'Пароль изменён' : 'E-mail изменён')
         }
         modals.open(<AccountDialog action={action} user={user} onSuccess={done} onExpired={onSessionExpired} />)
     }
