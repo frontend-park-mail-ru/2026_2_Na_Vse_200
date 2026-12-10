@@ -52,6 +52,7 @@
     color: inherit;
     font: inherit;
     text-align: left;
+    text-decoration: none;
     cursor: pointer;
 }
 
@@ -97,7 +98,7 @@
     min-height: 30px;
 }
 .track-list__like {
-    color: #777184;
+    color: #c5c4cd;
 }
 .track-list__like svg {
     fill: currentColor;
@@ -123,16 +124,19 @@
     background: #24212e;
     box-shadow: 0 8px 24px var(--color-shadow);
 }
-.track-list__menu button {
+.track-list__menu button,
+.track-list__menu a {
     padding: 10px;
     border: 0;
     border-radius: 6px;
     background: transparent;
     color: inherit;
     text-align: left;
+    text-decoration: none;
     cursor: pointer;
 }
-.track-list__menu button:hover {
+.track-list__menu button:hover,
+.track-list__menu a:hover {
     background: #393244;
 }
 .track-list-message {

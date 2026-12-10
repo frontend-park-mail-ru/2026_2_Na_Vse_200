@@ -1,9 +1,9 @@
-import { LoadingSkeleton } from '../components/ui/LoadingSkeleton.tsx'
 import { createElement } from '@navse200/my-react'
 import type { Child } from '@navse200/my-react'
 import { AppLayout } from '../components/layout/AppLayout.tsx'
 import type { AppLayoutProps } from '../components/layout/AppLayout.types.ts'
 import { ModalHost } from '../components/modal/ModalHost.tsx'
+import { LoadingSkeleton } from '../components/ui/LoadingSkeleton.tsx'
 import type { SessionState } from './session.ts'
 
 interface Props {

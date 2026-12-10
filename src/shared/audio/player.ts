@@ -25,6 +25,31 @@ function getAudioUrl(track?: PlayableTrack): string {
     return `${API_URL}/tracks/${encodeURIComponent(id)}/audio`
 }
 
+const positionKey = '2une:player:position'
+
+const createPositionSaver = (intervalMs = 500) => {
+    let lastSavedAt = -Infinity
+    let lastTrackId: PlayableTrack['id'] | undefined
+
+    return (trackId: PlayableTrack['id'], currentTime: number, force = false) => {
+        const now = performance.now()
+
+        if (!force && trackId === lastTrackId && now - lastSavedAt < intervalMs) {
+            return
+        }
+
+        if (!Number.isFinite(currentTime) || currentTime < 0) return
+
+        lastSavedAt = now
+        lastTrackId = trackId
+        try {
+            localStorage.setItem(positionKey, JSON.stringify({ trackId, currentTime }))
+        } catch {
+            // Storage access must not interrupt playback.
+        }
+    }
+}
+
 /** One element per mount. Connectivity events never reset its source or buffered data. */
 export function createPlayer(audio: HTMLAudioElement = document.createElement('audio')) {
     audio.preload = 'metadata'
@@ -34,7 +59,7 @@ export function createPlayer(audio: HTMLAudioElement = document.createElement('a
     let generation = 0
     let changingSource = false
     let disposed = false
-    let onEnded = () => {}
+    let onEnded = () => { }
     const listeners = new Set<() => void>()
     let state: PlaybackState = {
         available: false,
@@ -85,10 +110,38 @@ export function createPlayer(audio: HTMLAudioElement = document.createElement('a
         }
         emit()
     }
+    const savePosition = createPositionSaver()
     const events: Record<string, () => void> = {
-        loadedmetadata: sync,
+        loadedmetadata: () => {
+            try {
+                const raw = localStorage.getItem(positionKey)
+
+                if (raw !== null && trackId !== undefined) {
+                    const saved = JSON.parse(raw)
+
+                    if (
+                        saved?.trackId === trackId &&
+                        Number.isFinite(saved.currentTime) &&
+                        saved.currentTime >= 0 &&
+                        saved.currentTime < audio.duration
+                    ) {
+                        audio.currentTime = saved.currentTime
+                    }
+                }
+            } catch {
+                // Leave the playback position unchanged if restoring it fails.
+            }
+
+            sync()
+        },
         durationchange: sync,
-        timeupdate: sync,
+        timeupdate: () => {
+            sync()
+
+            if (trackId !== undefined && !changingSource && !audio.paused) {
+                savePosition(trackId, audio.currentTime)
+            }
+        },
         volumechange: sync,
         play: sync,
         pause: sync,
@@ -153,6 +206,11 @@ export function createPlayer(audio: HTMLAudioElement = document.createElement('a
         pause() {
             generation++
             audio.pause()
+
+            if (trackId !== undefined && !changingSource) {
+                savePosition(trackId, audio.currentTime, true)
+            }
+
             state = { ...state, playing: false, loading: false }
             emit()
         },
@@ -172,6 +230,7 @@ export function createPlayer(audio: HTMLAudioElement = document.createElement('a
             }
             try {
                 audio.currentTime = target
+                if (trackId !== undefined && !changingSource) savePosition(trackId, audio.currentTime, true)
                 sync()
             } catch {
                 state = { ...state, error: 'Перемотка пока недоступна.' }

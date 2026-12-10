@@ -7,12 +7,10 @@ import type { Track } from '../../types/domain.ts'
 import previousIcon from '../../assets/artist/figma/previous.svg'
 import nextIcon from '../../assets/artist/figma/next.svg'
 import pauseIcon from '../../assets/artist/figma/pause.svg'
-import heartIcon from '../../assets/artist/figma/heart-exact.svg'
 import dislikeIcon from '../../assets/artist/figma/dislike.svg'
 import volumeIcon from '../../assets/artist/figma/volume-exact.svg'
 import './Player.scss'
 import type { AudioPlayer, PlaybackState } from '../../shared/audio/player.ts'
-import { connectionAvailable } from '../../shared/offline/network.ts'
 import { API_ORIGIN } from '../../config.ts'
 
 interface Props {
@@ -87,6 +85,7 @@ export function Player({
     const [dislikedTracks, setDislikedTracks] = useState<Record<string, boolean>>({})
     const rawCover = getTrackCover(track)
     const cover = rawCover.startsWith('/') ? API_ORIGIN.replace(/\/$/, '') + rawCover : rawCover
+    const guest = !favorites.hasOwner()
     const isLiked = track ? favorites.isLiked(track.id) : false
     const isDisliked = track ? !isLiked && Boolean(dislikedTracks[track.id]) : false
 
@@ -172,44 +171,59 @@ export function Player({
                         {skipButton('next')}
                     </div>
                     <div className="player__progress">
-                        <button
-                            className={`player__button player__tool player__dislike${isDisliked ? ' player__dislike--active' : ''}`}
-                            type="button"
-                            aria-label="Не нравится"
-                            aria-pressed={isDisliked ? 'true' : 'false'}
-                            disabled={!track}
-                            onClick={toggleDislike}
-                        >
-                            <img className="player__image player__reaction-image" src={dislikeIcon} alt="" />
-                        </button>
+                        {guest && track ? (
+                            <a
+                                className="player__button player__tool player__dislike"
+                                href="/login"
+                                data-link
+                                aria-label="Войдите, чтобы отметить трек как не понравившийся"
+                            >
+                                <img className="player__image player__reaction-image" src={dislikeIcon} alt="" />
+                            </a>
+                        ) : (
+                            <button
+                                className={`player__button player__tool player__dislike${isDisliked ? ' player__dislike--active' : ''}`}
+                                type="button"
+                                aria-label="Не нравится"
+                                aria-pressed={isDisliked ? 'true' : 'false'}
+                                disabled={!track}
+                                onClick={toggleDislike}
+                            >
+                                <img className="player__image player__reaction-image" src={dislikeIcon} alt="" />
+                            </button>
+                        )}
                         <PlayerTimeline playback={playback} player={player} />
-                        <button
-                            className={`player__button player__like${isLiked ? '' : ' player__like--inactive'}`}
-                            type="button"
-                            aria-label={isLiked ? 'Убрать трек из избранного' : 'Добавить трек в избранное'}
-                            aria-pressed={isLiked ? 'true' : 'false'}
-                            disabled={!track || !favorites.canToggle(track.id)}
-                            onClick={toggleLike}
-                        >
-                            <img className="player__image player__reaction-image" src={heartIcon} alt="" />
-                        </button>
+                        {guest && track ? (
+                            <a
+                                className="player__button player__like"
+                                href="/login?next=/favorites"
+                                data-link
+                                aria-label="Войдите, чтобы добавить трек в избранное"
+                            >
+                                <Icon name="heart" className="player__reaction-image" />
+                            </a>
+                        ) : (
+                            <button
+                                className="player__button player__like"
+                                type="button"
+                                aria-label={isLiked ? 'Убрать трек из избранного' : 'Добавить трек в избранное'}
+                                aria-pressed={isLiked ? 'true' : 'false'}
+                                disabled={!track || !favorites.canToggle(track.id)}
+                                onClick={toggleLike}
+                            >
+                                <Icon name="heart" className="player__reaction-image" />
+                            </button>
+                        )}
                     </div>
-                    {/* <p className="player__status" role="status">
-                        {playback.error ||
-                            (playback.loading
-                                ? connectionAvailable()
-                                    ? 'Ожидаем аудио…'
-                                    : 'Буфер закончился. Подключитесь к интернету для продолжения.'
-                                : '')}
-                    </p> */}
                 </div>
                 <div className="player__extra">
                     <button
                         className={`player__button player__queue-button${queueOpen ? ' player__queue-button--open' : ''}`}
                         type="button"
                         aria-label="Открыть очередь"
-                        aria-expanded={queueOpen ? 'true' : 'false'}
+                        aria-expanded={track && queueOpen ? 'true' : 'false'}
                         aria-controls="player-queue"
+                        disabled={!track}
                         onClick={onQueueToggle}
                     >
                         <Icon className="player__queue-icon" name="queue" size={30} label={undefined} />
@@ -220,6 +234,7 @@ export function Player({
                             type="button"
                             aria-label={muted ? 'Включить звук' : 'Выключить звук'}
                             aria-pressed={muted ? 'true' : 'false'}
+                            disabled={!track}
                             onClick={() => player?.toggleMute()}
                         >
                             <img className="player__image player__volume-image" src={volumeIcon} alt="" />
@@ -232,6 +247,7 @@ export function Player({
                             step="0.01"
                             value={volume}
                             aria-label="Громкость"
+                            disabled={!track}
                             onInput={(event: Event) =>
                                 player?.setVolume(Number((event.currentTarget as HTMLInputElement).value) / 100)
                             }
@@ -241,7 +257,7 @@ export function Player({
                         />
                     </div>
                 </div>
-                {queueOpen && (
+                {track && queueOpen && (
                     <section
                         className="player__panel player__queue-panel"
                         id="player-queue"

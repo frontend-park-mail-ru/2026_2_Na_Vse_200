@@ -187,3 +187,6 @@
         }
     }
 }
+.app-shell--guest {
+    grid-template-rows: minmax(0, 1fr);
+}

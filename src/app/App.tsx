@@ -110,6 +110,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
         render(
             <AppShell
                 layout={{
+                    session,
                     player,
                     tracks: queue,
                     route,
@@ -197,6 +198,10 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
         const { user, status } = session.getState()
         if (status === 'idle') {
             void session.restore().then(() => syncRoute())
+            return
+        }
+        if ((status === 'ready' || status === 'offline') && !user && route === 'favorites') {
+            router.navigate('/login?next=/favorites', { replace: true })
             return
         }
         if (status === 'ready' && !user && route === 'profile') {

@@ -278,8 +278,17 @@
     height: unit(26);
 }
 
-.player__like--inactive {
-    opacity: 0.4;
+.player__like {
+    color: #c5c4cd;
+
+    svg {
+        fill: currentColor;
+        stroke-width: 0;
+    }
+
+    &[aria-pressed='true'] {
+        color: #ff8279;
+    }
 }
 
 .player__queue-icon {
