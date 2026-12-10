@@ -19,6 +19,7 @@ export function AppLayout({
     onCreatePlaylist,
     children,
 }: AppLayoutProps) {
+    const showPlayer = Boolean(activeTrack)
     const [queueOpen, setQueueOpen] = useState(false)
     if (route === 'signup' || route === 'login' || route === 'not-found') {
         return (
@@ -29,7 +30,7 @@ export function AppLayout({
     }
     return (
         <div
-            className="app-shell application__layout"
+            className={activeTrack ? 'app-shell application__layout' : 'app-shell application__layout app-shell--guest'}
             onClick={event => {
                 if (!(event.target as Element | null)?.closest('.player__queue-panel, .player__queue-button'))
                     setQueueOpen(false)
@@ -38,9 +39,13 @@ export function AppLayout({
                 if (event.key === 'Escape') setQueueOpen(false)
             }}
         >
-            <a className="app-shell__skip-link" href="#main-content">
+            <button
+                className="app-shell__skip-link"
+                type="button"
+                onClick={() => document.getElementById('main-content')?.focus()}
+            >
                 К содержимому
-            </a>
+            </button>
             <Sidebar
                 className="app-shell__sidebar"
                 route={route}
@@ -93,16 +98,18 @@ export function AppLayout({
                     </p>
                 ) : null}
             </div>
-            <Player
-                player={player}
-                className="app-shell__player"
-                track={activeTrack}
-                tracks={tracks}
-                onTrackSelect={onTrackSelect}
-                queueOpen={queueOpen}
-                onQueueToggle={() => setQueueOpen(!queueOpen)}
-                onQueueClose={() => setQueueOpen(false)}
-            />
+            {showPlayer && (
+                <Player
+                    player={player}
+                    className="app-shell__player"
+                    track={activeTrack}
+                    tracks={tracks}
+                    onTrackSelect={onTrackSelect}
+                    queueOpen={queueOpen}
+                    onQueueToggle={() => setQueueOpen(!queueOpen)}
+                    onQueueClose={() => setQueueOpen(false)}
+                />
+            )}
         </div>
     )
 }

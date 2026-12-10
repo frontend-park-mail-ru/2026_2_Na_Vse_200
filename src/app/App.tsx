@@ -97,7 +97,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
             favorites: favoriteTracks,
         }
         const routeQueue = routeQueues[route] ?? catalog.tracks
-        const { queue, activeTrack } = playback.sync(routeQueue, needsSession)
+        const { queue, activeTrack } = playback.sync(routeQueue, needsSession || route === 'home')
         const data = route === 'artist' ? artistState : route === 'album' ? albumState : catalog
         const offline =
             !connectionAvailable() ||
@@ -110,6 +110,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
         render(
             <AppShell
                 layout={{
+                    session,
                     player,
                     tracks: queue,
                     route,
@@ -185,10 +186,22 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
     const syncRoute = (force = false) => {
         if (disposed) return
         const { route, id, url, needsSession } = getAppLocation(router)
+        if (route === 'home') {
+            if (session.getState().status === 'idle') {
+                void session.restore().then(() => syncRoute())
+                return
+            }
+            if (appStore.getState().status === 'idle') void appStore.loadCatalog()
+            return
+        }
         if (!needsSession) return
         const { user, status } = session.getState()
         if (status === 'idle') {
             void session.restore().then(() => syncRoute())
+            return
+        }
+        if ((status === 'ready' || status === 'offline') && !user && route === 'favorites') {
+            router.navigate('/login?next=/favorites', { replace: true })
             return
         }
         if (status === 'ready' && !user && route === 'profile') {
@@ -199,9 +212,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
             return
         }
         if (status !== 'ready' && status !== 'offline') return
-        if (route === 'home' && appStore.getState().status === 'idle') {
-            void appStore.loadCatalog()
-        } else if (route === 'search') {
+        if (route === 'search') {
             const query = url.searchParams.get('q') ?? ''
             const kind = searchKind(url.searchParams.get('type'))
             const loaded = search.getState()

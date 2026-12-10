@@ -1,0 +1,28 @@
+.loading-skeleton {
+    display: grid;
+    gap: 8px;
+    width: min(100%, 48rem);
+}
+
+.loading-skeleton__row {
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: var(--color-panel);
+}
+
+.loading-skeleton__row span {
+    display: block;
+    height: 0.75rem;
+    width: 55%;
+    border-radius: 6px;
+    background: var(--color-hover);
+}
+
+.loading-skeleton__row span:first-child {
+    width: 100%;
+    height: 2.5rem;
+}

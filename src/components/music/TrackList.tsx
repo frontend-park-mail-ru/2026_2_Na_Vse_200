@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '../ui/LoadingSkeleton.tsx'
 import { createElement, useState } from '@navse200/my-react'
 import { Icon } from '../ui/Icon.tsx'
 import { ArtistCover } from '../artist/ArtistCover.tsx'
@@ -41,13 +42,9 @@ export function TrackList<T extends Track>({
     label = 'Популярные треки',
     onRemove,
 }: Props<T>) {
+    const guest = !favorites.hasOwner()
     const [menuTrack, setMenuTrack] = useState<Track['id'] | null>(null)
-    if (status === 'loading')
-        return (
-            <p className="track-list-message" aria-live="polite">
-                Загружаем треки…
-            </p>
-        )
+    if (status === 'loading') return <LoadingSkeleton label="Загружаем треки" />
     if (status === 'error')
         return (
             <div className="track-list-message" role="alert">
@@ -88,16 +85,27 @@ export function TrackList<T extends Track>({
                             </span>
                             <span className="track-list__duration">{formatDuration(track)}</span>
                         </button>
-                        <button
-                            className="track-list__like"
-                            type="button"
-                            disabled={!canToggle}
-                            aria-label={`${liked ? 'Убрать из' : 'Добавить в'} избранное: ${track.title}`}
-                            aria-pressed={liked ? 'true' : 'false'}
-                            onClick={() => void favorites.toggle(track)}
-                        >
-                            <Icon name="heart" size={21} />
-                        </button>
+                        {guest ? (
+                            <a
+                                className="track-list__like"
+                                href="/login?next=/favorites"
+                                data-link
+                                aria-label={`Войдите, чтобы добавить в избранное: ${track.title}`}
+                            >
+                                <Icon name="heart" size={21} />
+                            </a>
+                        ) : (
+                            <button
+                                className="track-list__like"
+                                type="button"
+                                disabled={!canToggle}
+                                aria-label={`${liked ? 'Убрать из' : 'Добавить в'} избранное: ${track.title}`}
+                                aria-pressed={liked ? 'true' : 'false'}
+                                onClick={() => void favorites.toggle(track)}
+                            >
+                                <Icon name="heart" size={21} />
+                            </button>
+                        )}
                         <button
                             className="track-list__more"
                             type="button"
@@ -118,16 +126,22 @@ export function TrackList<T extends Track>({
                                 >
                                     Слушать
                                 </button>
-                                <button
-                                    type="button"
-                                    disabled={!canToggle}
-                                    onClick={() => {
-                                        void favorites.toggle(track)
-                                        setMenuTrack(null)
-                                    }}
-                                >
-                                    {liked ? 'Убрать из избранного' : 'Добавить в избранное'}
-                                </button>
+                                {guest ? (
+                                    <a href="/login?next=/favorites" data-link onClick={() => setMenuTrack(null)}>
+                                        Войти, чтобы добавить в избранное
+                                    </a>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        disabled={!canToggle}
+                                        onClick={() => {
+                                            void favorites.toggle(track)
+                                            setMenuTrack(null)
+                                        }}
+                                    >
+                                        {liked ? 'Убрать из избранного' : 'Добавить в избранное'}
+                                    </button>
+                                )}
                                 {onRemove && (
                                     <button
                                         type="button"

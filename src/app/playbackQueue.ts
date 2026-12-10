@@ -2,12 +2,31 @@ import type { AudioPlayer } from '../shared/audio/player.ts'
 import type { EntityId, Track } from '../types/domain.ts'
 
 export function createPlaybackQueue(player: AudioPlayer, renderCurrent: () => void) {
-    let selectedTrack: Track | undefined
     let activeTrackId: EntityId | undefined
     let selectedQueue: Track[] | undefined
     let queue: Track[] = []
 
+    const saveTrack = (track: Track) => {
+        localStorage.setItem('2une:player:track', JSON.stringify(track))
+    }
+
+    const loadTrack = (): Track | undefined => {
+        const raw = localStorage.getItem('2une:player:track')
+
+        if (raw === null) return undefined
+
+        try {
+            return JSON.parse(raw) as Track
+        } catch {
+            return undefined
+        }
+    }
+
+    let selectedTrack: Track | undefined = loadTrack()
+
+
     const playFrom = (track: Track, tracks: Track[]) => {
+        saveTrack(track)
         selectedTrack = track
         selectedQueue = tracks
         activeTrackId = track.id
@@ -17,7 +36,7 @@ export function createPlaybackQueue(player: AudioPlayer, renderCurrent: () => vo
 
     player.setOnEnded(() => {
         const index = queue.findIndex(track => track.id === activeTrackId)
-        if (queue.length > 1) playFrom(queue[(index + 1) % queue.length], queue)
+        if (index >= 0 && queue.length > 1) playFrom(queue[(index + 1) % queue.length], queue)
     })
 
     return {
@@ -25,7 +44,7 @@ export function createPlaybackQueue(player: AudioPlayer, renderCurrent: () => vo
         selectTrack: (track: Track) => playFrom(track, queue),
         sync(routeQueue: Track[], available: boolean) {
             queue = selectedQueue ?? routeQueue
-            const activeTrack = selectedTrack ?? queue.find(track => track.id === activeTrackId) ?? queue[0]
+            const activeTrack = selectedTrack ?? queue.find(track => track.id === activeTrackId)
             if (activeTrack) activeTrackId = activeTrack.id
             player.setTrack(available ? activeTrack : undefined)
             return { queue, activeTrack }

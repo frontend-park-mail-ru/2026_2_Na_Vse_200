@@ -18,7 +18,7 @@ const routes = {
 type AppRoute = (typeof routes)[keyof typeof routes]
 
 const routeMeta: Record<AppRoute, { title: string; needsSession: boolean }> = {
-    home: { title: 'Главная', needsSession: true },
+    home: { title: 'Главная', needsSession: false },
     profile: { title: 'Профиль', needsSession: true },
     artist: { title: ARTIST_ROUTE.title, needsSession: true },
     album: { title: 'Альбом', needsSession: true },
@@ -31,7 +31,7 @@ const routeMeta: Record<AppRoute, { title: string; needsSession: boolean }> = {
     'not-found': { title: 'Страница не найдена', needsSession: false },
 }
 
-export const createAppRouter = () => new VanillaRouter({ type: 'history', routes })
+export const createAppRouter = () => new VanillaRouter({ routes })
 
 export function getAppLocation(router: VanillaRouter) {
     const url = router.getCurrentUrl()

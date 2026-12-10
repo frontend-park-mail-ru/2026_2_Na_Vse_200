@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '../components/ui/LoadingSkeleton.tsx'
 import { createElement } from '@navse200/my-react'
 import { CatalogEmpty } from '../components/music/CatalogEmpty.tsx'
 import type { AlbumDetail } from '../features/music/api.ts'
@@ -27,7 +28,7 @@ export function AlbumPage({ album, status, error, activeTrack, onPlay, onRetry }
             />
         )
     }
-    if (status === 'loading') return <CatalogEmpty title="Загружаем альбом…" />
+    if (status === 'loading') return <LoadingSkeleton label="Загружаем альбом" />
     return (
         <CatalogEmpty title={status === 'error' ? error : 'Альбом не найден'}>
             {status === 'error' && (
