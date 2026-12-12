@@ -17,7 +17,7 @@
     align-items: center;
     justify-content: center;
     margin: 0 0 18px;
-    color: #f8f8fb;
+    color: var(--color-sidebar-text);
     text-decoration: none;
     flex-shrink: 0;
     transform: translate(4px, -2px);
@@ -52,7 +52,7 @@
     flex-shrink: 0;
     height: 1px;
     margin: 26px 0 27px 10px;
-    background: #efedf1;
+    background: var(--color-sidebar-action-surface);
 }
 
 .sidebar__playlist-heading {
@@ -60,7 +60,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    color: #f0eff4;
+    color: var(--color-sidebar-nav-text);
     font-size: 16px;
     font-weight: 400;
     margin: 0 0 32px 10px;
@@ -127,7 +127,7 @@
 
 .sidebar__nav-icon {
     flex: 0 0 auto;
-    color: #dedde3;
+    color: var(--color-sidebar-library-title);
     position: absolute;
     top: 9px;
     left: 15.5px;
@@ -143,7 +143,7 @@
     border: 0;
     border-radius: 7px;
     background: transparent;
-    color: #c9c4dc;
+    color: var(--color-sidebar-playlist-text);
     cursor: pointer;
     transition:
         background 0.18s ease,
@@ -163,7 +163,7 @@
     background: transparent;
     font: inherit;
     text-align: left;
-    color: #b1b4c1;
+    color: var(--color-sidebar-playlist-meta);
     text-decoration: none;
     font-size: 11px;
     transition:
@@ -224,7 +224,7 @@
     place-items: center;
     border-radius: 50%;
     background: url('../../assets/artist/figma/avatar-background.svg') center no-repeat;
-    color: #191821;
+    color: var(--color-sidebar-auth-ink);
     font-weight: 700;
     position: absolute;
     top: 13px;
@@ -247,7 +247,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: #f4f3f6;
+    color: var(--color-sidebar-account-text);
     font-size: 18px;
     font-family: var(--font-heading);
     font-weight: 500;
@@ -258,7 +258,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: #898b9b;
+    color: var(--color-sidebar-account-meta);
     font-size: 9px;
     display: none;
 }
@@ -320,7 +320,7 @@
     }
 
     .sidebar__nav-link--active {
-        box-shadow: inset 0 -2px #baa3ff;
+        box-shadow: inset 0 -2px var(--color-sidebar-mobile-active);
     }
 
     .sidebar__brand,

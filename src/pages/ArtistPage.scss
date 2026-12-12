@@ -48,7 +48,7 @@
     margin: 0 0 25px;
     padding: 0;
     border-radius: 36px;
-    background: rgb(159 154 192 / 29%);
+    background: var(--color-artist-playlist-overlay);
     font-size: 12px;
     font-weight: 500;
     line-height: 15px;
@@ -77,7 +77,7 @@
 }
 
 .artist-page__listen:hover:not(:disabled) {
-    background: #b5a2ff;
+    background: var(--color-accent-link);
 }
 
 .artist-page__listen:disabled {
@@ -132,7 +132,7 @@
 }
 
 .artist-page__more:hover:not(:disabled) {
-    color: #c5b7e8;
+    color: var(--color-artist-album-text);
 }
 
 .artist-page__more:disabled {
@@ -144,7 +144,7 @@
 }
 
 .artist-page__home-link {
-    color: #b7a3ff;
+    color: var(--color-artist-section-link);
 }
 
 @media (max-width: bp.$desktop) {

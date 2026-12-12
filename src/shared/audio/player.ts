@@ -26,9 +26,11 @@ function getAudioUrl(track?: PlayableTrack): string {
 }
 
 const positionKey = '2une:player:position'
+const playbackOwnerKey = '2une:player:owner'
 
 const createPositionSaver = (intervalMs = 500) => {
     let lastSavedAt = -Infinity
+    let warnedAboutStorage = false
     let lastTrackId: PlayableTrack['id'] | undefined
 
     return (trackId: PlayableTrack['id'], currentTime: number, force = false) => {
@@ -44,8 +46,11 @@ const createPositionSaver = (intervalMs = 500) => {
         lastTrackId = trackId
         try {
             localStorage.setItem(positionKey, JSON.stringify({ trackId, currentTime }))
-        } catch {
-            // Storage access must not interrupt playback.
+        } catch (error) {
+            if (!warnedAboutStorage) {
+                warnedAboutStorage = true
+                console.warn('Не удалось сохранить позицию воспроизведения.', error)
+            }
         }
     }
 }
@@ -59,7 +64,7 @@ export function createPlayer(audio: HTMLAudioElement = document.createElement('a
     let generation = 0
     let changingSource = false
     let disposed = false
-    let onEnded = () => { }
+    let onEnded = () => {}
     const listeners = new Set<() => void>()
     let state: PlaybackState = {
         available: false,
@@ -111,25 +116,50 @@ export function createPlayer(audio: HTMLAudioElement = document.createElement('a
         emit()
     }
     const savePosition = createPositionSaver()
+    const tabId = Math.random().toString(36).slice(2)
+
+    const applyPosition = (raw: string | null) => {
+        if (raw === null || trackId === undefined || !audio.paused || audio.readyState === 0) return
+        const saved = JSON.parse(raw)
+        if (
+            saved?.trackId === trackId &&
+            Number.isFinite(saved.currentTime) &&
+            saved.currentTime >= 0 &&
+            saved.currentTime < audio.duration &&
+            Math.abs(audio.currentTime - saved.currentTime) > 0.05
+        ) {
+            audio.currentTime = saved.currentTime
+        }
+    }
+
+    const syncTab = (event: StorageEvent) => {
+        if (event.key !== playbackOwnerKey && event.key !== positionKey) return
+        try {
+            if (event.storageArea !== localStorage) return
+
+            if (event.key === playbackOwnerKey) {
+                const owner = localStorage.getItem(playbackOwnerKey)
+                if (owner && owner !== tabId && (!audio.paused || state.loading)) {
+                    generation++
+                    audio.pause()
+                    state = { ...state, loading: false }
+                    sync()
+                }
+            } else {
+                applyPosition(event.newValue)
+                sync()
+            }
+        } catch (error) {
+            console.warn('Не удалось синхронизировать плеер между вкладками.', error)
+        }
+    }
+    window.addEventListener('storage', syncTab)
     const events: Record<string, () => void> = {
         loadedmetadata: () => {
             try {
-                const raw = localStorage.getItem(positionKey)
-
-                if (raw !== null && trackId !== undefined) {
-                    const saved = JSON.parse(raw)
-
-                    if (
-                        saved?.trackId === trackId &&
-                        Number.isFinite(saved.currentTime) &&
-                        saved.currentTime >= 0 &&
-                        saved.currentTime < audio.duration
-                    ) {
-                        audio.currentTime = saved.currentTime
-                    }
-                }
-            } catch {
-                // Leave the playback position unchanged if restoring it fails.
+                applyPosition(localStorage.getItem(positionKey))
+            } catch (error) {
+                console.warn('Не удалось восстановить позицию воспроизведения.', error)
             }
 
             sync()
@@ -190,6 +220,11 @@ export function createPlayer(audio: HTMLAudioElement = document.createElement('a
         },
         async play() {
             if (!source || disposed) return
+            try {
+                localStorage.setItem(playbackOwnerKey, tabId)
+            } catch (error) {
+                console.warn('Не удалось передать воспроизведение этой вкладке.', error)
+            }
             const request = ++generation
             state = { ...state, loading: true, error: '' }
             emit()
@@ -251,6 +286,7 @@ export function createPlayer(audio: HTMLAudioElement = document.createElement('a
             disposed = true
             generation++
             listeners.clear()
+            window.removeEventListener('storage', syncTab)
             for (const [event, handler] of Object.entries(events)) audio.removeEventListener(event, handler)
             audio.pause()
             audio.removeAttribute('src')

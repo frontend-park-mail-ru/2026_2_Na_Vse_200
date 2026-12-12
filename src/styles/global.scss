@@ -110,7 +110,7 @@ input:focus-visible {
 }
 
 .not-found-page__code {
-    color: #b9a1ff;
+    color: var(--color-offline-action);
     font-size: 12px;
     font-weight: 750;
     letter-spacing: 0.12em;
@@ -120,8 +120,8 @@ input:focus-visible {
     flex: 0 0 auto;
     margin: 0;
     padding: 9px 20px;
-    background: #3b2028;
-    color: #ffc0c9;
+    background: var(--color-favorites-error-surface);
+    color: var(--color-favorites-error-text);
     font-size: 12px;
 }
 
@@ -138,14 +138,14 @@ input:focus-visible {
     margin-top: 12px;
     padding: 11px 17px;
     border-radius: 9px;
-    background: #927bf3;
+    background: var(--color-favorites-retry);
     color: var(--color-ink);
     font-weight: 700;
     text-decoration: none;
 }
 .offline-banner {
     padding: 10px 20px;
-    background: #353044;
+    background: var(--color-retry-surface);
     color: var(--color-white);
     font-size: 14px;
     text-align: center;
@@ -175,9 +175,9 @@ input:focus-visible {
     bottom: 130px;
     max-width: min(420px, calc(100vw - 40px));
     padding: 14px 18px;
-    border: 1px solid #8e6e8e;
+    border: 1px solid var(--color-session-error-border);
     border-radius: 12px;
-    background: #352536;
+    background: var(--color-session-error-surface);
     color: var(--color-white);
 }
 

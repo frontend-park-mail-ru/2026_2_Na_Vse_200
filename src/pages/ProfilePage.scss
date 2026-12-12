@@ -23,7 +23,7 @@
     min-height: 220px;
     padding: 40px;
     border-radius: 36px;
-    background: linear-gradient(105deg, #050405, #4e3159);
+    background: linear-gradient(105deg, var(--color-profile-gradient-start), var(--color-profile-gradient-end));
 }
 
 .profile-page__avatar {
@@ -56,17 +56,17 @@
 }
 
 .profile-button:hover:not(:disabled) {
-    background: #b29fff;
+    background: var(--color-profile-action);
 }
 
 .profile-button--cancel,
 .profile-button--delete {
-    background: #e77e6e;
+    background: var(--color-profile-danger);
 }
 
 .profile-button--cancel:hover:not(:disabled),
 .profile-button--delete:hover:not(:disabled) {
-    background: #f18f80;
+    background: var(--color-profile-danger-hover);
 }
 
 .profile-button:disabled {
@@ -82,7 +82,7 @@
 .profile-page__notice {
     min-height: 24px;
     margin: 12px 0;
-    color: #bfaaff;
+    color: var(--color-profile-link);
     font-size: 14px;
 }
 

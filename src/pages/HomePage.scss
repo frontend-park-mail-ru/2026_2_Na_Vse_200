@@ -5,7 +5,7 @@
     min-height: 100%;
     padding: 10px 18px 28px 26px;
     background: var(--color-background);
-    color: #f2f1f5;
+    color: var(--color-home-title);
 }
 
 .home-page h1,
@@ -60,8 +60,8 @@
     padding: 0 16px;
     border: 0;
     border-radius: 999px;
-    background: #ed8076;
-    color: #101116;
+    background: var(--color-home-play);
+    color: var(--color-home-play-text);
     font: inherit;
     font-size: clamp(10px, 1vw, 12px);
     font-weight: 700;
@@ -100,8 +100,13 @@
     place-items: center;
     overflow: hidden;
     border-radius: 8px;
-    background: linear-gradient(140deg, #695c78, #30364b 65%, #d77f74);
-    color: #f2eaff;
+    background: linear-gradient(
+        140deg,
+        var(--color-home-card-gradient-start),
+        var(--color-home-card-gradient-middle) 65%,
+        var(--color-home-card-gradient-end)
+    );
+    color: var(--color-home-card-text);
 }
 
 .music-cover img {
@@ -132,7 +137,7 @@
     padding: 4px 0;
     border: 0;
     background: transparent;
-    color: #a5a2b6;
+    color: var(--color-home-collection-meta);
     font: inherit;
     font-size: 12px;
     white-space: nowrap;
@@ -141,7 +146,7 @@
 
 .music-collection__empty {
     margin: 0;
-    color: #9698aa;
+    color: var(--color-home-collection-empty);
     font-size: 12px;
     line-height: 1.5;
 }

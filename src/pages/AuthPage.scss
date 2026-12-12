@@ -152,7 +152,7 @@
     border: 0;
     border-radius: 999px;
     background: var(--color-accent);
-    color: #111118;
+    color: var(--color-auth-button-text);
     font: inherit;
     font-weight: 700;
     cursor: pointer;
@@ -160,7 +160,7 @@
 }
 
 .auth-page__submit:hover:not(:disabled) {
-    background: #b09cff;
+    background: var(--color-auth-button-active);
 }
 
 .auth-page__submit:disabled,
@@ -184,8 +184,8 @@
     margin: 0 0 16px;
     padding: 10px 12px;
     border-radius: 10px;
-    background: #211c32;
-    color: #d1c6ff;
+    background: var(--color-auth-message-surface);
+    color: var(--color-auth-message-text);
     font-size: 13px;
     line-height: 1.5;
 }

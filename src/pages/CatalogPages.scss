@@ -33,7 +33,7 @@
 
 .catalog-page__notice,
 .track-collection__notice {
-    color: #a39ab9;
+    color: var(--color-catalog-muted);
     font-weight: 600;
 }
 
@@ -50,8 +50,8 @@
     padding: 8px 16px;
     border: 0;
     border-radius: 30px;
-    background: #9d8cff;
-    color: #0d0e13;
+    background: var(--color-accent-strong);
+    color: var(--color-background);
     font: 700 15px/1.25 var(--font-heading);
     text-align: center;
     text-decoration: none;
@@ -68,7 +68,7 @@
 }
 
 .catalog-button--coral {
-    background: #e77f72;
+    background: var(--color-catalog-coral);
 }
 
 .catalog-button--dark {
@@ -76,8 +76,8 @@
     background: var(--color-hover);
 
     &[aria-pressed='true'] {
-        color: #0d0e13;
-        background: #9d8cff;
+        color: var(--color-background);
+        background: var(--color-accent-strong);
     }
 }
 
@@ -93,12 +93,12 @@
     place-items: center;
     overflow: hidden;
     border-radius: 10px;
-    background: #3b354d;
+    background: var(--color-catalog-cover);
 }
 
 .catalog-cover--favorite {
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-    background: #e77f72;
+    background: var(--color-catalog-coral);
 }
 
 .catalog-cards {
@@ -129,7 +129,7 @@
     }
 
     a:hover strong {
-        color: #b5a2ff;
+        color: var(--color-accent-link);
     }
 
     .catalog-cover {
@@ -143,7 +143,7 @@
     }
 
     small {
-        color: #a39ab9;
+        color: var(--color-catalog-muted);
         font-size: 12px;
     }
 }
@@ -169,13 +169,13 @@
         border: 0;
         border-radius: 20px;
         background: var(--color-hover);
-        color: #fff;
+        color: var(--color-white);
         color-scheme: dark;
         font-family: var(--font-heading);
         font-size: clamp(15px, 2vw, 20px);
 
         &::placeholder {
-            color: #b7b9c0;
+            color: var(--color-catalog-track-meta);
         }
     }
 }
@@ -213,11 +213,11 @@
     padding: 4px 0;
     border: 0;
     background: transparent;
-    color: #a39ab9;
+    color: var(--color-catalog-muted);
     cursor: pointer;
 
     &:hover {
-        color: #c5b1ff;
+        color: var(--color-accent-light);
     }
 }
 
@@ -242,7 +242,7 @@
 
     p {
         margin: 0;
-        color: #adb8cc;
+        color: var(--color-catalog-caption);
         font-size: clamp(15px, 2vw, 18px);
     }
 
@@ -339,7 +339,7 @@
 
     .track-collection__description {
         margin-top: 8px;
-        color: #d1ccdc;
+        color: var(--color-playlist-description);
         white-space: pre-wrap;
     }
 }

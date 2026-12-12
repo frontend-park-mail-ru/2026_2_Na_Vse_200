@@ -72,7 +72,7 @@
     min-height: 0;
     flex: 1;
     overflow: auto;
-    scrollbar-color: #353849 transparent;
+    scrollbar-color: var(--color-scrollbar-thumb) transparent;
     scrollbar-width: thin;
     overflow-x: hidden;
     overscroll-behavior-y: contain;
@@ -131,7 +131,7 @@
 }
 
 .app-shell__mobile-nav a[aria-current='page'] {
-    color: #c4b2ff;
+    color: var(--color-mobile-nav-active);
 }
 
 @media (max-width: bp.$mobile) {

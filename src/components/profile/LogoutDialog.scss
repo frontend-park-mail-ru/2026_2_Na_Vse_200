@@ -69,7 +69,7 @@
 }
 
 .logout-dialog__button--cancel {
-    background: #e57e70;
+    background: var(--color-logout-confirm);
 }
 .logout-dialog__button--confirm {
     background: var(--color-accent-strong);

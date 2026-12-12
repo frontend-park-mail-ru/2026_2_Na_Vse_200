@@ -6,6 +6,8 @@ import { ArtistCover } from '../components/artist/ArtistCover.tsx'
 import { TrackList } from '../components/music/TrackList.tsx'
 import { ArtistAlbums } from '../components/artist/ArtistAlbums.tsx'
 import type { ArtistPageProps } from '../features/artist/types.ts'
+import { SharePublicLink } from '../components/music/SharePublicLink.tsx'
+import { artistHref } from '../features/artist/route.ts'
 import './ArtistPage.scss'
 
 const trackPreviewSize = 5
@@ -75,6 +77,7 @@ export function ArtistPage({
                         <img className="artist-page__listen-icon" src={playIcon} alt="" />
                         Слушать
                     </button>
+                    <SharePublicLink key={artistId} path={artistHref(artistId)} />
                 </div>
             </header>
             <div className="artist-page__columns">

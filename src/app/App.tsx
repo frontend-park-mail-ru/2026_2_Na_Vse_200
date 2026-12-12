@@ -284,6 +284,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
         albumController.cancel()
         search.cancel()
         picker.cancel()
+        playback.dispose()
         player.dispose()
         router.off('route', handleRoute).destroy()
         modals.close()

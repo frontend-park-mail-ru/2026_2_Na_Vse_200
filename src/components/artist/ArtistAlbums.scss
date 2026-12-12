@@ -21,7 +21,7 @@
     text-decoration: none;
 
     &:hover strong {
-        color: #b5a2ff;
+        color: var(--color-accent-link);
     }
 }
 
@@ -74,7 +74,7 @@
 }
 
 .artist-albums__empty {
-    color: #a29cb3;
+    color: var(--color-artist-album-meta);
     font-size: 14px;
 }
 
