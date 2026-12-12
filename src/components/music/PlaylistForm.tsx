@@ -75,7 +75,11 @@ export function PlaylistForm({ playlist, onSave }: Props) {
     }
 
     return (
-        <Modal className="playlist-dialog" title={playlist ? 'Редактировать плейлист' : 'Новый плейлист'} busy={busy}>
+        <Modal
+            className="playlist-dialog playlist-dialog--form"
+            title={playlist ? 'Редактировать плейлист' : 'Новый плейлист'}
+            busy={busy}
+        >
             <form className="playlist-dialog__form" onSubmit={submit}>
                 <div className="playlist-dialog__upload">
                     <CatalogCover className="playlist-dialog__cover" src={cover} />

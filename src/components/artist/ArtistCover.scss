@@ -6,8 +6,8 @@
     width: 40px;
     height: 40px;
     border-radius: 10px;
-    background: #332d40;
-    color: #b4a2d2;
+    background: var(--color-cover-placeholder);
+    color: var(--color-artist-cover-text);
 
     &__image {
         display: block;

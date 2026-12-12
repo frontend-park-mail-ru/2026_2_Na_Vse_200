@@ -1,6 +1,7 @@
 import { createElement, useState } from '@navse200/my-react'
 import { CatalogCover } from '../components/music/CatalogCover.tsx'
 import { CatalogEmpty } from '../components/music/CatalogEmpty.tsx'
+import { SharePublicLink } from '../components/music/SharePublicLink.tsx'
 import { TrackList } from '../components/music/TrackList.tsx'
 import { ArtistLinks } from '../components/artist/ArtistLinks.tsx'
 import { Icon } from '../components/ui/Icon.tsx'
@@ -14,6 +15,7 @@ import './CatalogPages.scss'
 interface Props {
     title: string
     kind: 'playlist' | 'favorites' | 'album'
+    sharePath?: string
     cover?: string | null
     description?: string
     artists?: (TrackArtist | string)[]
@@ -35,6 +37,7 @@ interface Props {
 export function TrackCollectionPage({
     title,
     kind,
+    sharePath,
     cover,
     description,
     artists,
@@ -93,6 +96,7 @@ export function TrackCollectionPage({
                     )}
                     {description && <p className="track-collection__description">{description}</p>}
                     <div className="track-collection__actions">
+                        {sharePath && <SharePublicLink key={sharePath} path={sharePath} />}
                         {tracks.length > 0 && (
                             <button className="catalog-button" type="button" onClick={() => onPlay(tracks[0], tracks)}>
                                 <img className="track-collection__play" src={play} alt="" /> Слушать

@@ -96,6 +96,7 @@ async function load(userId: EntityId | null, force = false) {
 export const favorites = {
     ...store,
     load,
+    hasOwner: () => Boolean(owner),
     isLiked: (id: EntityId) => Boolean(store.getState().ids[String(id)]),
     canToggle: (id: EntityId) =>
         Boolean(owner) &&

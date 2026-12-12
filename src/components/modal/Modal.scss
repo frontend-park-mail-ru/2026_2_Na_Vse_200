@@ -15,11 +15,11 @@
     overflow-y: auto;
     border: 0;
     border-radius: 28px;
-    background: #20222b;
+    background: var(--color-modal-surface);
     color: var(--color-text);
 
     &::backdrop {
-        background: #000b;
+        background: var(--color-modal-backdrop);
     }
 }
 

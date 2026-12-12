@@ -1,3 +1,5 @@
+@use '../../styles/breakpoints' as bp;
+
 .track-list {
     display: grid;
     gap: 16px;
@@ -28,14 +30,14 @@
     padding: 5px 14px;
     border: 1px solid transparent;
     border-radius: 10px;
-    background: #20232c;
+    background: var(--color-hover);
     color: inherit;
 }
 
 .track-list__item:hover,
 .track-list__item--active {
-    border-color: #3c3f4b;
-    background: #272a34;
+    border-color: var(--color-track-active-border);
+    background: var(--color-track-active-surface);
 }
 
 .track-list__select {
@@ -50,6 +52,7 @@
     color: inherit;
     font: inherit;
     text-align: left;
+    text-decoration: none;
     cursor: pointer;
 }
 
@@ -60,7 +63,7 @@
 }
 .track-list__index,
 .track-list__duration {
-    color: #a29eb6;
+    color: var(--color-track-artist);
     font: 12px var(--font-body);
     font-variant-numeric: tabular-nums;
     text-align: center;
@@ -80,7 +83,7 @@
     font: 500 14px var(--font-body);
 }
 .track-list__meta small {
-    color: #8d88a6;
+    color: var(--color-track-duration);
     font: 10px var(--font-body);
 }
 .track-list__like,
@@ -90,19 +93,19 @@
     padding: 0;
     border: 0;
     background: transparent;
-    color: #c5c4cd;
+    color: var(--color-reaction-idle);
     cursor: pointer;
     min-height: 30px;
 }
 .track-list__like {
-    color: #777184;
+    color: var(--color-reaction-idle);
 }
 .track-list__like svg {
     fill: currentColor;
     stroke-width: 0;
 }
 .track-list__like[aria-pressed='true'] {
-    color: #ff8279;
+    color: var(--color-reaction-active);
 }
 .track-list__like:disabled {
     cursor: default;
@@ -116,22 +119,25 @@
     display: grid;
     min-width: 190px;
     padding: 6px;
-    border: 1px solid #454050;
+    border: 1px solid var(--color-border-panel);
     border-radius: 12px;
-    background: #24212e;
-    box-shadow: 0 8px 24px #0006;
+    background: var(--color-track-menu-surface);
+    box-shadow: 0 8px 24px var(--color-shadow);
 }
-.track-list__menu button {
+.track-list__menu button,
+.track-list__menu a {
     padding: 10px;
     border: 0;
     border-radius: 6px;
     background: transparent;
     color: inherit;
     text-align: left;
+    text-decoration: none;
     cursor: pointer;
 }
-.track-list__menu button:hover {
-    background: #393244;
+.track-list__menu button:hover,
+.track-list__menu a:hover {
+    background: var(--color-track-menu-hover);
 }
 .track-list-message {
     display: flex;
@@ -139,17 +145,17 @@
     align-items: center;
     justify-content: center;
     min-height: 100px;
-    color: #b8bac8;
+    color: var(--color-track-list-message);
 }
 .track-list-message button {
     border: 0;
     background: transparent;
-    color: #b9a5ff;
+    color: var(--color-track-list-retry);
     text-decoration: underline;
     cursor: pointer;
 }
 
-@media (max-width: 1100px) {
+@media (max-width: bp.$desktop) {
     .track-list--columns {
         grid-template-columns: 1fr;
         grid-template-rows: none;
@@ -157,7 +163,7 @@
     }
 }
 
-@media (max-width: 560px) {
+@media (max-width: bp.$mobile) {
     .track-list__item {
         gap: 6px;
         padding: 5px 7px;

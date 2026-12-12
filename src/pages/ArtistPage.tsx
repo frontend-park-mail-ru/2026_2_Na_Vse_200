@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '../components/ui/LoadingSkeleton.tsx'
 import { createElement, useState } from '@navse200/my-react'
 import chevronSmall from '../assets/artist/figma/chevron-small.svg'
 import playIcon from '../assets/artist/figma/listen-play.svg'
@@ -5,6 +6,8 @@ import { ArtistCover } from '../components/artist/ArtistCover.tsx'
 import { TrackList } from '../components/music/TrackList.tsx'
 import { ArtistAlbums } from '../components/artist/ArtistAlbums.tsx'
 import type { ArtistPageProps } from '../features/artist/types.ts'
+import { SharePublicLink } from '../components/music/SharePublicLink.tsx'
+import { artistHref } from '../features/artist/route.ts'
 import './ArtistPage.scss'
 
 const trackPreviewSize = 5
@@ -27,7 +30,7 @@ export function ArtistPage({
         return (
             <section className="artist-page artist-page--empty" aria-live="polite">
                 {tracksStatus === 'loading' ? (
-                    <p>Загружаем исполнителя…</p>
+                    <LoadingSkeleton label="Загружаем исполнителя" />
                 ) : (
                     <div role="alert">
                         <p>{tracksError}</p>
@@ -74,6 +77,7 @@ export function ArtistPage({
                         <img className="artist-page__listen-icon" src={playIcon} alt="" />
                         Слушать
                     </button>
+                    <SharePublicLink key={artistId} path={artistHref(artistId)} />
                 </div>
             </header>
             <div className="artist-page__columns">

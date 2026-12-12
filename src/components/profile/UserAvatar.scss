@@ -6,8 +6,8 @@
     place-items: center;
     overflow: hidden;
     border-radius: 50%;
-    background: #a49cbd;
-    color: #202129;
+    background: var(--color-avatar-surface);
+    color: var(--color-avatar-ink);
 
     img {
         width: 100%;

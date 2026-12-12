@@ -9,7 +9,7 @@
     border: 0;
     border-radius: 36px;
     background: var(--color-panel);
-    color: #f1f2f8;
+    color: var(--color-text-cool);
 }
 
 .sidebar__brand {
@@ -17,7 +17,7 @@
     align-items: center;
     justify-content: center;
     margin: 0 0 18px;
-    color: #f8f8fb;
+    color: var(--color-sidebar-text);
     text-decoration: none;
     flex-shrink: 0;
     transform: translate(4px, -2px);
@@ -52,7 +52,7 @@
     flex-shrink: 0;
     height: 1px;
     margin: 26px 0 27px 10px;
-    background: #efedf1;
+    background: var(--color-sidebar-action-surface);
 }
 
 .sidebar__playlist-heading {
@@ -60,7 +60,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    color: #f0eff4;
+    color: var(--color-sidebar-nav-text);
     font-size: 16px;
     font-weight: 400;
     margin: 0 0 32px 10px;
@@ -79,7 +79,7 @@
     min-height: 72px;
     padding: 0;
     border-radius: 36px;
-    background: #20232c;
+    background: var(--color-hover);
     position: relative;
     width: 100%;
     margin-right: 0;
@@ -97,7 +97,7 @@
     background: transparent;
     font: inherit;
     text-align: left;
-    color: #fff;
+    color: var(--color-white);
     text-decoration: none;
     font-size: 16px;
     font-weight: 500;
@@ -113,12 +113,12 @@
 .sidebar__playlist-add:hover,
 .sidebar__playlist-link:hover:not(:disabled) {
     background: var(--color-hover);
-    color: #fff;
+    color: var(--color-white);
 }
 
 .sidebar__nav-link--active {
-    background: #20232c;
-    color: #fff;
+    background: var(--color-hover);
+    color: var(--color-white);
 }
 
 .sidebar__playlist-link[aria-current='page'] {
@@ -127,7 +127,7 @@
 
 .sidebar__nav-icon {
     flex: 0 0 auto;
-    color: #dedde3;
+    color: var(--color-sidebar-library-title);
     position: absolute;
     top: 9px;
     left: 15.5px;
@@ -143,7 +143,7 @@
     border: 0;
     border-radius: 7px;
     background: transparent;
-    color: #c9c4dc;
+    color: var(--color-sidebar-playlist-text);
     cursor: pointer;
     transition:
         background 0.18s ease,
@@ -163,7 +163,7 @@
     background: transparent;
     font: inherit;
     text-align: left;
-    color: #b1b4c1;
+    color: var(--color-sidebar-playlist-meta);
     text-decoration: none;
     font-size: 11px;
     transition:
@@ -190,7 +190,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: normal;
-    color: #f1f2f8;
+    color: var(--color-text-cool);
     font-size: 16px;
     font-weight: 500;
     font-family: var(--font-heading);
@@ -201,7 +201,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: pre;
-    color: #7f7c9b;
+    color: var(--color-text-muted);
     font-size: 10px;
     font-weight: 500;
 }
@@ -213,7 +213,7 @@
     flex: 0 0 60px;
     place-items: center;
     border-radius: 9px;
-    color: #fff;
+    color: var(--color-white);
 }
 
 .sidebar__avatar {
@@ -224,7 +224,7 @@
     place-items: center;
     border-radius: 50%;
     background: url('../../assets/artist/figma/avatar-background.svg') center no-repeat;
-    color: #191821;
+    color: var(--color-sidebar-auth-ink);
     font-weight: 700;
     position: absolute;
     top: 13px;
@@ -247,7 +247,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: #f4f3f6;
+    color: var(--color-sidebar-account-text);
     font-size: 18px;
     font-family: var(--font-heading);
     font-weight: 500;
@@ -258,9 +258,21 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: #898b9b;
+    color: var(--color-sidebar-account-meta);
     font-size: 9px;
     display: none;
+}
+
+.sidebar__profile {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    flex: 1;
+    min-height: 72px;
+    position: relative;
+    color: inherit;
+    text-decoration: none;
 }
 
 .sidebar__nav-label {
@@ -282,7 +294,7 @@
     left: 37.5px;
 }
 
-@media (max-width: 1000px) {
+@media (max-width: bp.$compact-desktop) {
     .sidebar {
         padding-right: 12px;
         padding-left: 12px;
@@ -308,7 +320,7 @@
     }
 
     .sidebar__nav-link--active {
-        box-shadow: inset 0 -2px #baa3ff;
+        box-shadow: inset 0 -2px var(--color-sidebar-mobile-active);
     }
 
     .sidebar__brand,
@@ -321,16 +333,13 @@
     }
 
     .sidebar__account {
-        display: grid;
-        justify-items: center;
-        gap: 4px;
-        padding: 4px;
         background: transparent;
-        width: 56px;
-        height: 94px;
-        min-height: 0;
-        margin-right: 0;
-        margin-left: 0;
+        min-height: 52px;
+    }
+
+    .sidebar__profile {
+        justify-content: center;
+        min-height: 52px;
     }
 
     .sidebar__nav-icon,
@@ -340,8 +349,8 @@
     }
 
     .sidebar__avatar {
-        top: 0;
-        left: 5px;
+        position: static;
+        flex: none;
     }
 }
 
@@ -351,7 +360,7 @@
     }
 }
 
-@media (min-width: 761px) and (max-height: 700px) {
+@media (width > bp.$tablet) and (max-height: bp.$short-sidebar) {
     .sidebar__brand {
         margin-bottom: 12px;
     }
@@ -375,15 +384,4 @@
         height: 48px;
         flex-basis: 48px;
     }
-}
-.sidebar__profile {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
-    flex: 1;
-    min-height: 72px;
-    position: relative;
-    color: inherit;
-    text-decoration: none;
 }

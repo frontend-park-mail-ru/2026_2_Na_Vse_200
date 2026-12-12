@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '../components/ui/LoadingSkeleton.tsx'
 import { createElement } from '@navse200/my-react'
 import { CatalogCards } from '../components/music/CatalogCards.tsx'
 import { playlistHref, trackCount } from '../features/music/catalog.ts'
@@ -41,7 +42,7 @@ export function LibraryPage({ playlists, favoriteCount, notice, onCreate, error,
                     , чтобы пользоваться плейлистами.
                 </p>
             )}
-            {loading && <p role="status">Загружаем плейлисты…</p>}
+            {loading && <LoadingSkeleton label="Загружаем плейлисты" />}
             {error && (
                 <p role="alert">
                     {error}{' '}

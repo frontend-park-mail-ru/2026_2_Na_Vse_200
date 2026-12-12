@@ -3,6 +3,7 @@ import type { Child } from '@navse200/my-react'
 import { AppLayout } from '../components/layout/AppLayout.tsx'
 import type { AppLayoutProps } from '../components/layout/AppLayout.types.ts'
 import { ModalHost } from '../components/modal/ModalHost.tsx'
+import { LoadingSkeleton } from '../components/ui/LoadingSkeleton.tsx'
 import type { SessionState } from './session.ts'
 
 interface Props {
@@ -44,7 +45,11 @@ export function AppShell({
                 </main>
             )
         } else if (sessionStatus === 'idle' || sessionStatus === 'loading') {
-            content = <main className="session-loading" aria-label="Загрузка" aria-busy="true" />
+            content = (
+                <main className="session-loading">
+                    <LoadingSkeleton label="Проверяем сессию" />
+                </main>
+            )
         }
     }
 
