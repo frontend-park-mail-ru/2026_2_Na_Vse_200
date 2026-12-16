@@ -15,6 +15,8 @@ import './CatalogPages.scss'
 interface Props {
     title: string
     kind: 'playlist' | 'favorites' | 'album'
+    albumId?: Track['id']
+    linkedTrackId?: Track['id']
     sharePath?: string
     cover?: string | null
     description?: string
@@ -37,6 +39,8 @@ interface Props {
 export function TrackCollectionPage({
     title,
     kind,
+    albumId,
+    linkedTrackId,
     sharePath,
     cover,
     description,
@@ -146,6 +150,8 @@ export function TrackCollectionPage({
                 {status !== 'ready' || tracks.length ? (
                     <div className={`track-collection__list${columns ? ' track-collection__list--wide' : ''}`}>
                         <TrackList
+                            albumId={albumId}
+                            linkedTrackId={linkedTrackId}
                             tracks={tracks}
                             activeTrack={activeTrack}
                             onTrackSelect={track => onPlay(track, tracks)}

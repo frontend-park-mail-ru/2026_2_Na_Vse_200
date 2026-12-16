@@ -83,6 +83,7 @@ export function RoutePage({
         case 'album':
             return (
                 <AlbumPage
+                    trackId={location.trackId}
                     album={album.detail}
                     status={album.status}
                     error={album.error}

@@ -62,22 +62,25 @@ export function ArtistPage({
             <header className="artist-page__hero">
                 <ArtistCover src={artist.image_url} name={artist.name} className="artist-page__photo" />
                 <div className="artist-page__intro">
+                    <p className="artist-page__kind">Исполнитель</p>
                     <h1 className="artist-page__title">{artist.name}</h1>
                     {artist.monthly_listeners !== undefined && (
                         <p className="artist-page__listeners">
                             {artist.monthly_listeners.toLocaleString('ru-RU')} слушателей в месяц
                         </p>
                     )}
-                    <button
-                        className="artist-page__listen"
-                        type="button"
-                        disabled={!artist.tracks.length}
-                        onClick={() => onTrackSelect(artist.tracks[0])}
-                    >
-                        <img className="artist-page__listen-icon" src={playIcon} alt="" />
-                        Слушать
-                    </button>
-                    <SharePublicLink key={artistId} path={artistHref(artistId)} />
+                    <div className="artist-page__actions">
+                        <button
+                            className="artist-page__listen"
+                            type="button"
+                            disabled={!artist.tracks.length}
+                            onClick={() => onTrackSelect(artist.tracks[0])}
+                        >
+                            <img className="artist-page__listen-icon" src={playIcon} alt="" />
+                            Слушать
+                        </button>
+                        <SharePublicLink key={artistId} path={artistHref(artistId)} />
+                    </div>
                 </div>
             </header>
             <div className="artist-page__columns">

@@ -106,7 +106,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
         document.title = `${title} — На все 200`
 
         // Сбрасываем локальное состояние страницы при смене ID или новом входе в поиск.
-        const pageKey = route === 'search' ? `search:${searchVisit}` : `${route}:${id}`
+        const pageKey = route === 'search' ? `search:${searchVisit}` : JSON.stringify([route, id, location.trackId])
         render(
             <AppShell
                 layout={{

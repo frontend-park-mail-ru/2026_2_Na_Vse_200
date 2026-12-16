@@ -135,6 +135,21 @@
     text-decoration: none;
     cursor: pointer;
 }
+.track-list__menu .share-link__button {
+    width: 100%;
+    justify-content: flex-start;
+}
+
+.track-list__menu .share-link__message {
+    position: static;
+    width: min(230px, 60vw);
+}
+
+.track-list__menu button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
 .track-list__menu button:hover,
 .track-list__menu a:hover {
     background: var(--color-track-menu-hover);

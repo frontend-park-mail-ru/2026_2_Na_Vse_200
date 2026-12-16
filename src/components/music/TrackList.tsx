@@ -1,5 +1,7 @@
 import { LoadingSkeleton } from '../ui/LoadingSkeleton.tsx'
 import { createElement, useState } from '@navse200/my-react'
+import { trackHref } from '../../features/music/catalog.ts'
+import { SharePublicLink } from './SharePublicLink.tsx'
 import { Icon } from '../ui/Icon.tsx'
 import { ArtistCover } from '../artist/ArtistCover.tsx'
 import { getArtistName, getTrackCover } from '../../features/music/presentation.ts'
@@ -8,6 +10,8 @@ import type { CatalogStatus, Track } from '../../types/domain.ts'
 import './TrackList.scss'
 
 interface Props<T extends Track> {
+    albumId?: Track['id']
+    linkedTrackId?: Track['id']
     tracks: T[]
     activeTrack?: { id: Track['id'] }
     onTrackSelect: (track: T) => void
@@ -18,6 +22,13 @@ interface Props<T extends Track> {
     longColumns?: boolean
     label?: string
     onRemove?: (track: T) => void
+}
+
+function revealTrack(row: Element | null) {
+    if (!row) return
+    requestAnimationFrame(() => {
+        if (row.isConnected) row.scrollIntoView({ block: 'center' })
+    })
 }
 
 export function formatDuration(track: Track) {
@@ -31,6 +42,8 @@ export function formatDuration(track: Track) {
 }
 
 export function TrackList<T extends Track>({
+    albumId,
+    linkedTrackId,
     tracks,
     activeTrack,
     onTrackSelect,
@@ -64,18 +77,22 @@ export function TrackList<T extends Track>({
             }}
         >
             {tracks.map((track, index) => {
+                const linked = linkedTrackId === track.id
+                const highlighted = linkedTrackId == null ? activeTrack?.id === track.id : linked
+                const sharePath = menuTrack === track.id ? trackHref(track, albumId) : undefined
                 const liked = favorites.isLiked(track.id)
                 const canToggle = favorites.canToggle(track.id)
                 return (
                     <li
-                        className={`track-list__item${activeTrack?.id === track.id ? ' track-list__item--active' : ''}`}
+                        ref={linked ? revealTrack : undefined}
+                        className={`track-list__item${highlighted ? ' track-list__item--active' : ''}`}
                         key={track.id}
                     >
                         <button
                             className="track-list__select"
                             type="button"
                             onClick={() => onTrackSelect(track)}
-                            aria-current={activeTrack?.id === track.id ? 'true' : undefined}
+                            aria-current={highlighted ? 'true' : undefined}
                         >
                             <span className="track-list__index">{index + 1}</span>
                             <ArtistCover className="track-list__cover" src={getTrackCover(track)} name="" />
@@ -117,15 +134,13 @@ export function TrackList<T extends Track>({
                         </button>
                         {menuTrack === track.id && (
                             <div className="track-list__menu">
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        onTrackSelect(track)
-                                        setMenuTrack(null)
-                                    }}
-                                >
-                                    Слушать
-                                </button>
+                                {sharePath ? (
+                                    <SharePublicLink key={sharePath} path={sharePath} />
+                                ) : (
+                                    <button type="button" disabled title="Нет данных об альбоме">
+                                        Поделиться
+                                    </button>
+                                )}
                                 {guest ? (
                                     <a href="/login?next=/favorites" data-link onClick={() => setMenuTrack(null)}>
                                         Войти, чтобы добавить в избранное

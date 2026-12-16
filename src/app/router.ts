@@ -8,6 +8,7 @@ const routes = {
     '/login': 'login',
     [ARTIST_ROUTE.path]: ARTIST_ROUTE.name,
     '/albums/:id': 'album',
+    '/albums/:id/track/:trackId': 'album',
     '/search': 'search',
     '/library': 'library',
     '/playlists/:id': 'playlist',
@@ -37,5 +38,5 @@ export function getAppLocation(router: VanillaRouter) {
     const url = router.getCurrentUrl()
     const match = router.findRoute(url.pathname)
     const route = match && Object.hasOwn(routeMeta, match.value) ? (match.value as AppRoute) : 'not-found'
-    return { route, url, id: match?.params.id ?? '', ...routeMeta[route] }
+    return { route, url, id: match?.params.id ?? '', trackId: match?.params.trackId, ...routeMeta[route] }
 }
