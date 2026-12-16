@@ -25,6 +25,7 @@
         "@babel/preset-typescript": "^8.0.7",
         "@eslint/js": "^9.39.5",
         "@types/node": "^24.19.2",
+        "@types/qrcode": "^1.5.6",
         "eslint": "^9.39.5",
         "globals": "^17.12.0",
         "prettier": "3.9.9",
@@ -35,6 +36,7 @@
     },
     "dependencies": {
         "@navse200/my-react": "1.0.0",
-        "idb": "^8.0.4"
+        "idb": "^8.0.4",
+        "qrcode": "^1.5.4"
     }
 }

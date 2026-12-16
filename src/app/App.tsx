@@ -5,6 +5,9 @@ import type { SearchKind } from '../features/music/api.ts'
 import { createAlbum, createSearch } from '../features/music/controllers.ts'
 import { favorites } from '../features/music/favorites.ts'
 import { createPlaylists } from '../features/music/playlists.ts'
+import { loadCurrentRoom, readRoomInvite, RoomError } from '../features/rooms/api.ts'
+import { createRoomController, type RoomController } from '../features/rooms/controller.ts'
+import { RoomEntryStatus, RoomLobby, RoomPage } from '../features/rooms/RoomPage.tsx'
 import { createPlayer } from '../shared/audio/player.ts'
 import type { VanillaRouter } from '../shared/lib/VanillaRouter.ts'
 import { connectionAvailable, observeConnection, subscribeConnection } from '../shared/offline/network.ts'
@@ -21,6 +24,12 @@ import { appStore } from './store.ts'
 
 const searchKind = (value: string | null): SearchKind =>
     value === 'tracks' || value === 'artists' || value === 'albums' ? value : 'all'
+
+interface RoomEntry {
+    owner: string
+    request: AbortController
+    status: 'loading' | 'empty' | 'failed'
+}
 
 /**
  * Запускает приложение и подписывает его на изменения данных и маршрута.
@@ -47,6 +56,95 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
     void favorites.load(null, true)
     let disposed = false
     let searchVisit = 0
+    let roomController: RoomController | undefined
+    let roomKey = ''
+    let roomOwner: string | undefined
+    let roomEntry: RoomEntry | undefined
+    let roomEntryTarget = ''
+
+    const resetRoomEntry = () => {
+        roomEntry?.request.abort()
+        roomEntry = undefined
+    }
+
+    const lookupRoom = (owner: string) => {
+        resetRoomEntry()
+        const request = new AbortController()
+        const entry: RoomEntry = { owner, request, status: 'loading' }
+        roomEntry = entry
+        void loadCurrentRoom(request.signal)
+            .then(path => {
+                if (request.signal.aborted) return
+                if (path) {
+                    roomEntryTarget = path
+                    router.navigate(path, { replace: true })
+                } else {
+                    entry.status = 'empty'
+                    renderCurrent()
+                }
+            })
+            .catch(error => {
+                if (request.signal.aborted) return
+                if (error instanceof RoomError && error.status === 401) {
+                    session.clear()
+                    return
+                }
+                entry.status = 'failed'
+                renderCurrent()
+            })
+    }
+
+    const roomChanged = () => {
+        const current = roomController
+        if (current && roomEntryTarget === current.href) {
+            const { access } = current.getState()
+            if (access === 'ready') roomEntryTarget = ''
+            if (access === 'closed' || access === 'unavailable') {
+                roomEntryTarget = ''
+                router.navigate('/rooms', { replace: true })
+                return
+            }
+        }
+        renderCurrent()
+    }
+
+    const syncRoom = () => {
+        const { route, id, url } = getAppLocation(router)
+        const { user, status } = session.getState()
+        const host = route === 'room-host'
+        const inRoom = host || route === 'room-guest'
+        const nextKey = inRoom && user ? `${route}:${id}:${user.id}` : ''
+        const owner = user ? String(user.id) : undefined
+        if (roomEntry && roomEntry.owner !== owner) resetRoomEntry()
+        if (
+            roomController &&
+            (roomOwner !== owner || (inRoom ? roomKey !== nextKey : roomController.getState().access !== 'ready'))
+        ) {
+            roomController.dispose()
+            roomController = undefined
+            roomKey = ''
+            roomOwner = undefined
+        }
+        if (route !== 'rooms' && !inRoom) return
+        if (status === 'idle') void session.restore()
+        if (status !== 'ready') return
+        const invite = route === 'room-guest' ? readRoomInvite(id) : ''
+        if (!user) {
+            router.navigate(`/login?next=${encodeURIComponent(url.pathname)}`, { replace: true })
+        } else if (route === 'rooms') {
+            if (!roomEntry && url.searchParams.get('create') !== '1') lookupRoom(String(user.id))
+        } else if (inRoom) {
+            if (roomController) {
+                roomController.acceptInvite(invite)
+                if (roomController.getState().access === 'ready') roomEntryTarget = ''
+            } else {
+                roomKey = nextKey
+                roomOwner = owner
+                roomController = createRoomController(id, host, invite, roomChanged, session.clear, playlists.saveRoom)
+                roomController.start()
+            }
+        }
+    }
 
     const updateSearch = (query: string, tab: SearchKind) => {
         const params = new URLSearchParams()
@@ -64,6 +162,9 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
         if (disposed) return
         retryFavorites()
         if (session.getState().status === 'ready') {
+            if (getAppLocation(router).route === 'rooms' && roomEntry?.status === 'failed') {
+                lookupRoom(roomEntry.owner)
+            }
             appStore.setState({ status: 'idle', offline: false })
             playlists.refresh()
         }
@@ -75,6 +176,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
         if (disposed) return
         const location = getAppLocation(router)
         const { route, id, title, needsSession } = location
+        const inRoom = route === 'room-host' || route === 'room-guest'
         const sessionState = session.getState()
         const { user, status, error } = sessionState
         const catalog = appStore.getState()
@@ -97,7 +199,43 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
             favorites: favoriteTracks,
         }
         const routeQueue = routeQueues[route] ?? catalog.tracks
-        const { queue, activeTrack } = playback.sync(routeQueue, needsSession || route === 'home')
+        const connectedRoom = roomController?.getState()
+        const roomActive = connectedRoom?.access === 'ready'
+        const roomHasAudio = roomActive && roomController?.host && connectedRoom.room?.has_lease
+        const catalogAudio = !inRoom && !roomHasAudio
+        const { queue, activeTrack } = playback.sync(routeQueue, catalogAudio && (needsSession || route === 'home'))
+        const room = roomActive ? connectedRoom.room : undefined
+        const roomTrack = room?.current?.track
+        const roomPlayback = connectedRoom?.playback
+        const canControlRoom = roomHasAudio && !connectedRoom.pending && !connectedRoom.disconnected
+        const roomPlayer =
+            inRoom && room && roomController
+                ? {
+                      track: roomTrack,
+                      options: {
+                          playback: {
+                              playing: roomHasAudio ? Boolean(roomPlayback?.playing) : room.playing,
+                              currentTime: roomController.position(),
+                              duration:
+                                  (roomHasAudio && roomPlayback?.duration) || (roomTrack?.duration_ms ?? 0) / 1000,
+                              volume: roomPlayback?.volume ?? 0,
+                              muted: roomPlayback?.muted ?? false,
+                          },
+                          controls: roomController.host
+                              ? {
+                                    play:
+                                        canControlRoom && (roomTrack || room.queue.length)
+                                            ? roomController.play
+                                            : undefined,
+                                    previous: canControlRoom && room.has_previous ? roomController.previous : undefined,
+                                    next: canControlRoom && room.queue.length ? roomController.next : undefined,
+                                    setVolume: roomHasAudio ? roomController.setVolume : undefined,
+                                    toggleMute: roomHasAudio ? roomController.toggleMute : undefined,
+                                }
+                              : undefined,
+                      },
+                  }
+                : undefined
         const data = route === 'artist' ? artistState : route === 'album' ? albumState : catalog
         const offline =
             !connectionAvailable() ||
@@ -115,8 +253,11 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
                     tracks: queue,
                     route,
                     user,
-                    onTrackSelect: playback.selectTrack,
-                    activeTrack,
+                    onTrackSelect: track => {
+                        if (catalogAudio) playback.selectTrack(track)
+                    },
+                    activeTrack: catalogAudio ? activeTrack : undefined,
+                    roomPlayer,
                     sessionError: error,
                     playlists: user ? library.items : [],
                     favoriteCount,
@@ -133,50 +274,77 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
                 favoritesError={favoriteState.error}
                 onRetryFavorites={retryFavorites}
             >
-                <RoutePage
-                    key={pageKey}
-                    location={location}
-                    session={sessionState}
-                    account={account}
-                    offline={offline}
-                    catalog={catalog}
-                    artist={currentArtist}
-                    album={{
-                        detail: album,
-                        status: albumState.id === id ? albumState.status : 'loading',
-                        error: albumState.error,
-                        onRetry: () => void albumController.load(id),
-                    }}
-                    playlist={{
-                        detail: playlist,
-                        status: library.detailId === id ? library.detailStatus : 'loading',
-                        error: library.detailError,
-                        onRetry: () => void playlists.loadDetail(id),
-                    }}
-                    library={library}
-                    playlistActions={playlistActions}
-                    favorites={{
-                        tracks: favoriteTracks,
-                        count: favoriteCount,
-                        status: favoriteState.status === 'loading' ? 'loading' : 'ready',
-                    }}
-                    search={{
-                        state: searchState,
-                        onChange: updateSearch,
-                        onMore: search.more,
-                        onRetry: search.retry,
-                    }}
-                    trackList={{
-                        activeTrack,
-                        onTrackSelect: track => playback.playFrom(track, routeQueue),
-                        tracksStatus: data.status === 'idle' ? 'loading' : data.status,
-                        tracksError: data.error,
-                        onTracksRetry:
-                            route === 'artist' ? () => void artist.load(id, getCacheScope()) : appStore.loadCatalog,
-                    }}
-                    onPlay={playback.playFrom}
-                    onLibraryRetry={playlists.loadList}
-                />
+                {route === 'rooms' ? (
+                    status === 'ready' &&
+                    user &&
+                    (roomEntry?.status === 'empty' || location.url.searchParams.get('create') === '1') ? (
+                        <RoomLobby navigate={url => router.navigate(url)} />
+                    ) : (
+                        <RoomEntryStatus
+                            retry={
+                                roomEntry?.status === 'failed' || status === 'offline' ? () => void retry() : undefined
+                            }
+                        />
+                    )
+                ) : inRoom ? (
+                    roomController ? (
+                        <RoomPage
+                            key={roomKey}
+                            controller={roomController}
+                            host={route === 'room-host'}
+                            navigate={url => router.navigate(url)}
+                        />
+                    ) : (
+                        <p role="status">Для входа в комнату подключитесь к интернету.</p>
+                    )
+                ) : (
+                    <RoutePage
+                        key={pageKey}
+                        location={location}
+                        session={sessionState}
+                        account={account}
+                        offline={offline}
+                        catalog={catalog}
+                        artist={currentArtist}
+                        album={{
+                            detail: album,
+                            status: albumState.id === id ? albumState.status : 'loading',
+                            error: albumState.error,
+                            onRetry: () => void albumController.load(id),
+                        }}
+                        playlist={{
+                            detail: playlist,
+                            status: library.detailId === id ? library.detailStatus : 'loading',
+                            error: library.detailError,
+                            onRetry: () => void playlists.loadDetail(id),
+                        }}
+                        library={library}
+                        playlistActions={playlistActions}
+                        favorites={{
+                            tracks: favoriteTracks,
+                            count: favoriteCount,
+                            status: favoriteState.status === 'loading' ? 'loading' : 'ready',
+                        }}
+                        search={{
+                            state: searchState,
+                            onChange: updateSearch,
+                            onMore: search.more,
+                            onRetry: search.retry,
+                        }}
+                        trackList={{
+                            activeTrack,
+                            onTrackSelect: track => {
+                                if (catalogAudio) playback.playFrom(track, routeQueue)
+                            },
+                            tracksStatus: data.status === 'idle' ? 'loading' : data.status,
+                            tracksError: data.error,
+                            onTracksRetry:
+                                route === 'artist' ? () => void artist.load(id, getCacheScope()) : appStore.loadCatalog,
+                        }}
+                        onPlay={playback.playFrom}
+                        onLibraryRetry={playlists.loadList}
+                    />
+                )}
             </AppShell>,
             container,
         )
@@ -186,6 +354,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
     const syncRoute = (force = false) => {
         if (disposed) return
         const { route, id, url, needsSession } = getAppLocation(router)
+        if (route === 'rooms' || route === 'room-host' || route === 'room-guest') return
         if (route === 'home') {
             if (session.getState().status === 'idle') {
                 void session.restore().then(() => syncRoute())
@@ -230,12 +399,15 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
         modals.close()
         artist.cancel()
         const { route, url } = getAppLocation(router)
+        resetRoomEntry()
+        if (url.pathname !== roomEntryTarget) roomEntryTarget = ''
         if (route === 'search') searchVisit++
         else search.cancel()
         picker.cancel()
         if (route !== 'album') albumController.cancel()
         if (route !== 'playlist') playlists.clearDetail()
         if (playlists.getState().notice?.href !== url.pathname) playlists.clearNotice()
+        syncRoom()
         renderCurrent()
         container.querySelector<HTMLElement>('h1')?.focus()
         container.querySelector('.app-shell__content')?.scrollTo(0, 0)
@@ -243,6 +415,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
     }
 
     const sessionChanged = () => {
+        syncRoom()
         const { status, user } = session.getState()
         if (status === 'ready' || status === 'offline') {
             if (!user && modals.getState().content) modals.close()
@@ -252,7 +425,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
         renderCurrent()
     }
     const connectionChanged = () => {
-        if (!connectionAvailable()) modals.close()
+        if (!connectionAvailable() && !getAppLocation(router).route.startsWith('room-')) modals.close()
         renderCurrent()
         if (connectionAvailable())
             queueMicrotask(() => {
@@ -286,6 +459,8 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
         picker.cancel()
         playback.dispose()
         player.dispose()
+        roomController?.dispose()
+        resetRoomEntry()
         router.off('route', handleRoute).destroy()
         modals.close()
         render(null, container)
