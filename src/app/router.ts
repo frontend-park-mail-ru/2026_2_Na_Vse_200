@@ -12,6 +12,9 @@ const routes = {
     '/library': 'library',
     '/playlists/:id': 'playlist',
     '/favorites': 'favorites',
+    '/rooms': 'rooms',
+    '/rooms/:id/host': 'room-host',
+    '/rooms/:id': 'room-guest',
     '*': 'not-found',
 } as const
 
@@ -26,6 +29,9 @@ const routeMeta: Record<AppRoute, { title: string; needsSession: boolean }> = {
     library: { title: 'Медиатека', needsSession: true },
     playlist: { title: 'Плейлист', needsSession: true },
     favorites: { title: 'Избранное', needsSession: true },
+    rooms: { title: 'Музыкальная комната', needsSession: true },
+    'room-host': { title: 'Музыкальная комната', needsSession: true },
+    'room-guest': { title: 'Музыкальная комната', needsSession: true },
     login: { title: 'Вход', needsSession: false },
     signup: { title: 'Регистрация', needsSession: false },
     'not-found': { title: 'Страница не найдена', needsSession: false },

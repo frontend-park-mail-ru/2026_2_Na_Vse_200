@@ -1,5 +1,6 @@
 import type { SidebarProps } from './Sidebar.types.ts'
 import { UserAvatar } from '../profile/UserAvatar.tsx'
+import { Icon } from '../ui/Icon.tsx'
 import { createElement } from '@navse200/my-react'
 import { CatalogCover } from '../music/CatalogCover.tsx'
 import { playlistHref, trackCount } from '../../features/music/catalog.ts'
@@ -14,6 +15,7 @@ const navigation = [
     { label: 'Главная', href: '/', icon: homeIcon, route: 'home' },
     { label: 'Поиск', href: '/search', icon: searchIcon, route: 'search' },
     { label: 'Медиатека', href: '/library', icon: libraryIcon, route: 'library' },
+    { label: 'Музыкальная комната', href: '/rooms', route: 'rooms' },
 ]
 
 export function Sidebar({ route, user, className = '', playlists, favoriteCount, playlistId, onCreate }: SidebarProps) {
@@ -34,7 +36,7 @@ export function Sidebar({ route, user, className = '', playlists, favoriteCount,
 
             <nav className="sidebar__nav" aria-label="Основная навигация">
                 {navigation.map(item => {
-                    const active = route === item.route
+                    const active = route === item.route || (item.route === 'rooms' && route.startsWith('room-'))
                     return (
                         <a
                             className={`sidebar__nav-link${active ? ' sidebar__nav-link--active' : ''}`}
@@ -44,11 +46,15 @@ export function Sidebar({ route, user, className = '', playlists, favoriteCount,
                             aria-current={active ? 'page' : undefined}
                             key={item.route}
                         >
-                            <img
-                                src={item.icon}
-                                className={`sidebar__nav-icon sidebar__nav-icon--${item.route}`}
-                                alt=""
-                            />
+                            {item.icon ? (
+                                <img
+                                    src={item.icon}
+                                    className={`sidebar__nav-icon sidebar__nav-icon--${item.route}`}
+                                    alt=""
+                                />
+                            ) : (
+                                <Icon name="music" className="sidebar__nav-icon sidebar__nav-icon--rooms" />
+                            )}
                             <span
                                 className={`sidebar__nav-label${item.route !== 'home' ? ' sidebar__nav-label--offset' : ''}`}
                             >

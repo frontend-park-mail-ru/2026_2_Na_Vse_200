@@ -300,6 +300,26 @@ export function createPlaylists() {
         return playlist.id
     }
 
+    const saveRoom = async (roomId: string, title: string, trackIds: string[], signal: AbortSignal) => {
+        const account = owner
+        const ownerSession = ownerSignal()
+        const form = new FormData()
+        form.set('name', title)
+        form.set('legacy_id', 'room:' + roomId)
+        form.set('source_account_id', account ?? '')
+        form.set('track_ids', JSON.stringify(trackIds))
+        const { body, response } = await requestJson('/playlists/import', {
+            method: 'POST',
+            body: form,
+            multipart: true,
+            signal: AbortSignal.any([combinedSignal(ownerSession), signal]),
+        })
+        requireCurrent(ownerSession)
+        if (!response.ok || !isRecord(body))
+            throw new Error(readApiError(body).message || 'Не удалось сохранить плейлист комнаты.')
+        publish(parsePlaylist(body.playlist))
+    }
+
     const changeTracks = async (id: string, added: Track[], removed?: EntityId) => {
         const path = playlistPath(id) + '/tracks'
         const playlist = await requestPlaylist(
@@ -331,6 +351,7 @@ export function createPlaylists() {
             startImport()
         },
         save,
+        saveRoom,
         addTracks: (id: string, tracks: Track[]) => changeTracks(id, tracks),
         removeTrack: (id: string, trackId: EntityId) => changeTracks(id, [], trackId),
         async remove(playlist: Playlist) {

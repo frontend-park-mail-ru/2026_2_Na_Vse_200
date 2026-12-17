@@ -56,7 +56,7 @@ const createPositionSaver = (intervalMs = 500) => {
 }
 
 /** One element per mount. Connectivity events never reset its source or buffered data. */
-export function createPlayer(audio: HTMLAudioElement = document.createElement('audio')) {
+export function createPlayer(audio: HTMLAudioElement = document.createElement('audio'), persistPosition = true) {
     audio.preload = 'metadata'
     audio.volume = 0.6136
     let source = ''
@@ -115,7 +115,7 @@ export function createPlayer(audio: HTMLAudioElement = document.createElement('a
         }
         emit()
     }
-    const savePosition = createPositionSaver()
+    const savePosition = persistPosition ? createPositionSaver() : () => {}
     const tabId = Math.random().toString(36).slice(2)
 
     const applyPosition = (raw: string | null) => {
@@ -153,13 +153,15 @@ export function createPlayer(audio: HTMLAudioElement = document.createElement('a
             console.warn('Не удалось синхронизировать плеер между вкладками.', error)
         }
     }
-    window.addEventListener('storage', syncTab)
+    if (persistPosition) window.addEventListener('storage', syncTab)
     const events: Record<string, () => void> = {
         loadedmetadata: () => {
-            try {
-                applyPosition(localStorage.getItem(positionKey))
-            } catch (error) {
-                console.warn('Не удалось восстановить позицию воспроизведения.', error)
+            if (persistPosition) {
+                try {
+                    applyPosition(localStorage.getItem(positionKey))
+                } catch (error) {
+                    console.warn('Не удалось восстановить позицию воспроизведения.', error)
+                }
             }
 
             sync()
@@ -220,10 +222,12 @@ export function createPlayer(audio: HTMLAudioElement = document.createElement('a
         },
         async play() {
             if (!source || disposed) return
-            try {
-                localStorage.setItem(playbackOwnerKey, tabId)
-            } catch (error) {
-                console.warn('Не удалось передать воспроизведение этой вкладке.', error)
+            if (persistPosition) {
+                try {
+                    localStorage.setItem(playbackOwnerKey, tabId)
+                } catch (error) {
+                    console.warn('Не удалось передать воспроизведение этой вкладке.', error)
+                }
             }
             const request = ++generation
             state = { ...state, loading: true, error: '' }
@@ -286,7 +290,7 @@ export function createPlayer(audio: HTMLAudioElement = document.createElement('a
             disposed = true
             generation++
             listeners.clear()
-            window.removeEventListener('storage', syncTab)
+            if (persistPosition) window.removeEventListener('storage', syncTab)
             for (const [event, handler] of Object.entries(events)) audio.removeEventListener(event, handler)
             audio.pause()
             audio.removeAttribute('src')

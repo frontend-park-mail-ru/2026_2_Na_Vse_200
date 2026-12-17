@@ -168,15 +168,21 @@ export function RoutePage({
                         <AuthPage
                             key="login"
                             mode="login"
+                            next={url.searchParams.get('next') ?? undefined}
                             notice={account.getNotice()}
                             onAuthenticated={account.authenticated}
                         />
                     ) : (
-                        <AuthPage key="signup" mode="signup" onRegistered={account.authenticated} />
+                        <AuthPage
+                            key="signup"
+                            mode="signup"
+                            next={url.searchParams.get('next') ?? undefined}
+                            onRegistered={account.authenticated}
+                        />
                     )}
                 </fieldset>
             )
-        case 'not-found':
+        default:
             return <NotFoundPage />
     }
 }

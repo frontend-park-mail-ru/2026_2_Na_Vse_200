@@ -30,6 +30,76 @@ export function formatDuration(track: Track) {
     return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
 }
 
+export function TrackDetails({
+    track,
+    index,
+    active,
+    onSelect,
+}: {
+    track: Track
+    index?: number
+    active?: boolean
+    onSelect?: () => void
+}) {
+    const className = `track-list__details${index === undefined ? ' track-list__details--unnumbered' : ''}`
+    const details = [
+        index !== undefined && (
+            <span key="index" className="track-list__index">
+                {index + 1}
+            </span>
+        ),
+        <ArtistCover key="cover" className="track-list__cover" src={getTrackCover(track)} name="" />,
+        <span key="meta" className="track-list__meta">
+            <strong>{track.title || 'Без названия'}</strong>
+            <small>{getArtistName(track)}</small>
+        </span>,
+        <span key="duration" className="track-list__duration">
+            {formatDuration(track)}
+        </span>,
+    ]
+
+    return onSelect ? (
+        <button
+            className={className + ' track-list__select'}
+            type="button"
+            onClick={onSelect}
+            aria-current={active ? 'true' : undefined}
+        >
+            {details}
+        </button>
+    ) : (
+        <div className={className}>{details}</div>
+    )
+}
+
+export function TrackLikeButton({ track }: { track: Track }) {
+    if (!favorites.hasOwner())
+        return (
+            <a
+                className="track-list__like"
+                href="/login?next=/favorites"
+                data-link
+                aria-label={`Войдите, чтобы добавить в избранное: ${track.title}`}
+            >
+                <Icon name="heart" size={21} />
+            </a>
+        )
+
+    const liked = favorites.isLiked(track.id)
+    return (
+        <button
+            className="track-list__like"
+            type="button"
+            disabled={!favorites.canToggle(track.id)}
+            aria-label={`${liked ? 'Убрать из' : 'Добавить в'} избранное: ${track.title}`}
+            aria-pressed={liked ? 'true' : 'false'}
+            onClick={() => void favorites.toggle(track)}
+        >
+            <Icon name="heart" size={21} />
+        </button>
+    )
+}
+
 export function TrackList<T extends Track>({
     tracks,
     activeTrack,
@@ -71,41 +141,13 @@ export function TrackList<T extends Track>({
                         className={`track-list__item${activeTrack?.id === track.id ? ' track-list__item--active' : ''}`}
                         key={track.id}
                     >
-                        <button
-                            className="track-list__select"
-                            type="button"
-                            onClick={() => onTrackSelect(track)}
-                            aria-current={activeTrack?.id === track.id ? 'true' : undefined}
-                        >
-                            <span className="track-list__index">{index + 1}</span>
-                            <ArtistCover className="track-list__cover" src={getTrackCover(track)} name="" />
-                            <span className="track-list__meta">
-                                <strong>{track.title || 'Без названия'}</strong>
-                                <small>{getArtistName(track)}</small>
-                            </span>
-                            <span className="track-list__duration">{formatDuration(track)}</span>
-                        </button>
-                        {guest ? (
-                            <a
-                                className="track-list__like"
-                                href="/login?next=/favorites"
-                                data-link
-                                aria-label={`Войдите, чтобы добавить в избранное: ${track.title}`}
-                            >
-                                <Icon name="heart" size={21} />
-                            </a>
-                        ) : (
-                            <button
-                                className="track-list__like"
-                                type="button"
-                                disabled={!canToggle}
-                                aria-label={`${liked ? 'Убрать из' : 'Добавить в'} избранное: ${track.title}`}
-                                aria-pressed={liked ? 'true' : 'false'}
-                                onClick={() => void favorites.toggle(track)}
-                            >
-                                <Icon name="heart" size={21} />
-                            </button>
-                        )}
+                        <TrackDetails
+                            track={track}
+                            index={index}
+                            active={activeTrack?.id === track.id}
+                            onSelect={() => onTrackSelect(track)}
+                        />
+                        <TrackLikeButton track={track} />
                         <button
                             className="track-list__more"
                             type="button"
