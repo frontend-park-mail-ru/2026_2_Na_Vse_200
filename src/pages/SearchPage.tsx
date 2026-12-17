@@ -27,6 +27,7 @@ interface Props {
     status: CatalogStatus
     error: string
     onRetry: () => void
+    linkedTrackId?: Track['id']
     activeTrack?: Track
     onPlay: (track: Track, queue: Track[]) => void
     initialQuery: string
@@ -41,6 +42,7 @@ export function SearchPage({
     status,
     error,
     onRetry,
+    linkedTrackId,
     activeTrack,
     onPlay,
     initialQuery,
@@ -63,7 +65,13 @@ export function SearchPage({
     const showTracks = (tab === 'all' || tab === 'tracks') && results.tracks.length > 0
     const showArtists = (tab === 'all' || tab === 'artists') && results.artists.length > 0
     const showAlbums = (tab === 'all' || tab === 'albums') && results.albums.length > 0
-    const tracks = tab === 'tracks' ? results.tracks : results.tracks.slice(0, trackPreviewSize)
+    const tracks =
+        tab === 'tracks'
+            ? results.tracks
+            : results.tracks.slice(
+                  0,
+                  Math.max(trackPreviewSize, results.tracks.findIndex(track => track.id === linkedTrackId) + 1),
+              )
 
     return (
         <section className="catalog-page search-page">
@@ -124,6 +132,7 @@ export function SearchPage({
                         <section>
                             <TrackList
                                 tracks={tracks}
+                                linkedTrackId={linkedTrackId}
                                 activeTrack={activeTrack}
                                 onTrackSelect={track => onPlay(track, results.tracks)}
                                 columns={tab === 'all'}

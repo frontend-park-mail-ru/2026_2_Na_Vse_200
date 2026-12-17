@@ -1,4 +1,4 @@
-import { createElement, useState } from '@navse200/my-react'
+import { createElement, useState, type Child } from '@navse200/my-react'
 import { CatalogCover } from '../components/music/CatalogCover.tsx'
 import { CatalogEmpty } from '../components/music/CatalogEmpty.tsx'
 import { SharePublicLink } from '../components/music/SharePublicLink.tsx'
@@ -30,6 +30,7 @@ interface Props {
     guest?: boolean
     onPlay: (track: Track, tracks: Track[]) => void
     onRetry?: () => void
+    shareControls?: Child
     onAdd?: () => void
     onEdit?: () => void
     onDelete?: () => void
@@ -54,6 +55,7 @@ export function TrackCollectionPage({
     guest,
     onPlay,
     onRetry,
+    shareControls,
     onAdd,
     onEdit,
     onDelete,
@@ -106,6 +108,7 @@ export function TrackCollectionPage({
                                 <img className="track-collection__play" src={play} alt="" /> Слушать
                             </button>
                         )}
+                        {shareControls}
                         {onAdd && (
                             <button className="catalog-button" type="button" onClick={onAdd}>
                                 {tracks.length ? 'Добавить трек' : 'Добавить треки'}
@@ -179,6 +182,8 @@ export function TrackCollectionPage({
                             {guest ? 'Войти' : 'Найти музыку'}
                         </a>
                     </CatalogEmpty>
+                ) : kind === 'playlist' && !onAdd ? (
+                    <CatalogEmpty title="В плейлисте пока нет треков" />
                 ) : kind === 'playlist' ? (
                     <CatalogEmpty
                         title="В плейлисте пока нет треков"

@@ -16,6 +16,7 @@ const albumPreviewSize = 3
 export function ArtistPage({
     artist,
     artistId,
+    linkedTrackId,
     activeTrack,
     onTrackSelect,
     tracksStatus,
@@ -23,7 +24,7 @@ export function ArtistPage({
     onTracksRetry,
     offline = false,
 }: ArtistPageProps) {
-    const [allTracks, setAllTracks] = useState(false)
+    const [expanded, setExpanded] = useState<boolean | undefined>(undefined)
     const [allAlbums, setAllAlbums] = useState(false)
 
     if (tracksStatus === 'loading' || tracksStatus === 'error') {
@@ -54,6 +55,7 @@ export function ArtistPage({
         )
     }
 
+    const allTracks = expanded ?? artist.tracks.findIndex(track => track.id === linkedTrackId) >= trackPreviewSize
     const tracks = allTracks ? artist.tracks : artist.tracks.slice(0, trackPreviewSize)
     const albums = allAlbums ? artist.albums : artist.albums.slice(0, albumPreviewSize)
 
@@ -88,13 +90,18 @@ export function ArtistPage({
                     <h2 className="artist-page__section-title" id="artist-tracks-title">
                         Популярные треки
                     </h2>
-                    <TrackList tracks={tracks} activeTrack={activeTrack} onTrackSelect={onTrackSelect} />
+                    <TrackList
+                        tracks={tracks}
+                        linkedTrackId={linkedTrackId}
+                        activeTrack={activeTrack}
+                        onTrackSelect={onTrackSelect}
+                    />
                     {artist.tracks.length > trackPreviewSize && (
                         <button
                             className="artist-page__more"
                             type="button"
                             aria-expanded={allTracks ? 'true' : 'false'}
-                            onClick={() => setAllTracks(!allTracks)}
+                            onClick={() => setExpanded(!allTracks)}
                         >
                             <span className="artist-page__more-label">{allTracks ? 'Свернуть' : 'Смотреть все'}</span>
                             <img className="artist-page__more-icon" src={chevronSmall} alt="" />

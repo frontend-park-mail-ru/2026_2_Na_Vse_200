@@ -1,9 +1,16 @@
+import { artistHref } from '../artist/route.ts'
 import type { EntityId, Track } from '../../types/domain.ts'
 
 export const albumHref = (id: EntityId) => `/albums/${encodeURIComponent(id)}`
 export function trackHref(track: Track, albumId = track.album_id ?? track.album?.id) {
-    if (albumId == null || albumId === '' || track.id === '') return undefined
-    return `${albumHref(albumId)}/track/${encodeURIComponent(track.id)}`
+    if (track.id === '') return undefined
+    const params = new URLSearchParams({ track: String(track.id) })
+    if (albumId != null && albumId !== '') return albumHref(albumId) + '?' + params
+    for (const artist of [...(track.artists ?? []), track.artist]) {
+        if (typeof artist === 'object' && artist?.id != null && artist.id !== '')
+            return artistHref(artist.id) + '?' + params
+    }
+    return undefined
 }
 
 export const playlistHref = (id: string) => `/playlists/${encodeURIComponent(id)}`

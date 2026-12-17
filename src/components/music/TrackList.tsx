@@ -137,7 +137,7 @@ export function TrackList<T extends Track>({
                                 {sharePath ? (
                                     <SharePublicLink key={sharePath} path={sharePath} />
                                 ) : (
-                                    <button type="button" disabled title="Нет данных об альбоме">
+                                    <button type="button" disabled title="Нет данных об альбоме или исполнителе">
                                         Поделиться
                                     </button>
                                 )}

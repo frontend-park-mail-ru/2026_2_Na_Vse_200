@@ -4,7 +4,7 @@ import type { EntityId, Track } from '../types/domain.ts'
 
 const trackKey = '2une:player:track'
 
-export function createPlaybackQueue(player: AudioPlayer, renderCurrent: () => void) {
+export function createPlaybackQueue(player: AudioPlayer, renderCurrent: () => void, onSelect: (track: Track) => void) {
     let activeTrackId: EntityId | undefined
     let selectedQueue: Track[] | undefined
     let queue: Track[] = []
@@ -49,6 +49,7 @@ export function createPlaybackQueue(player: AudioPlayer, renderCurrent: () => vo
         }
         selectedTrack = track
         selectedQueue = tracks
+        onSelect(track)
         activeTrackId = track.id
         renderCurrent()
         void player.play()
@@ -61,6 +62,13 @@ export function createPlaybackQueue(player: AudioPlayer, renderCurrent: () => vo
 
     return {
         playFrom,
+        prepare(track: Track, tracks: Track[]) {
+            const { playing, loading } = player.getState()
+            if (playing || loading) return
+            selectedTrack = track
+            activeTrackId = track.id
+            selectedQueue = tracks
+        },
         selectTrack: (track: Track) => playFrom(track, queue),
         sync(routeQueue: Track[], available: boolean) {
             queue = selectedQueue ?? routeQueue

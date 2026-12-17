@@ -81,6 +81,7 @@ export const HomePage = ({
     tracks = [],
     artists = [],
     albums = [],
+    linkedTrackId,
     activeTrack,
     onTrackSelect = () => {},
     tracksStatus = 'ready',
@@ -114,7 +115,8 @@ export const HomePage = ({
             <section className="home-page__popular" aria-labelledby="popular-title">
                 <h2 id="popular-title">Популярные треки</h2>
                 <TrackList
-                    tracks={tracks.slice(0, 6)}
+                    tracks={tracks.slice(0, Math.max(6, tracks.findIndex(track => track.id === linkedTrackId) + 1))}
+                    linkedTrackId={linkedTrackId}
                     activeTrack={activeTrack}
                     onTrackSelect={onTrackSelect}
                     status={tracksStatus}

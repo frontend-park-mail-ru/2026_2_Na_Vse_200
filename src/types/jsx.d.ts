@@ -18,6 +18,7 @@ interface DOMProps {
     onClick?: (event: MouseEvent) => void
     onChange?: (event: Event) => void
     onInput?: (event: Event) => void
+    onFocus?: (event: FocusEvent) => void
     onBlur?: (event: FocusEvent) => void
     onError?: (event: Event) => void
     onSubmit?: (event: SubmitEvent) => void
@@ -26,6 +27,7 @@ interface DOMProps {
 }
 interface InputProps extends DOMProps {
     step?: string | number
+    readOnly?: boolean
     autoFocus?: boolean
     accept?: string
     name?: string

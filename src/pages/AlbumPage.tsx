@@ -1,5 +1,5 @@
 import { LoadingSkeleton } from '../components/ui/LoadingSkeleton.tsx'
-import { createElement, useState } from '@navse200/my-react'
+import { createElement } from '@navse200/my-react'
 import { CatalogEmpty } from '../components/music/CatalogEmpty.tsx'
 import { albumHref } from '../features/music/catalog.ts'
 import type { AlbumDetail } from '../features/music/api.ts'
@@ -7,6 +7,7 @@ import type { CatalogStatus, Track } from '../types/domain.ts'
 import { TrackCollectionPage } from './TrackCollectionPage.tsx'
 
 interface Props {
+    linkedTrackId?: Track['id']
     trackId?: string
     album: AlbumDetail | null
     status: CatalogStatus
@@ -16,26 +17,21 @@ interface Props {
     onRetry: () => void
 }
 
-export function AlbumPage({ trackId, album, status, error, activeTrack, onPlay, onRetry }: Props) {
-    const [selected, setSelected] = useState(false)
+export function AlbumPage({ trackId, linkedTrackId, album, status, error, activeTrack, onPlay, onRetry }: Props) {
     if (album) {
-        const linkedTrack = album.tracks.find(track => String(track.id) === trackId)
         return (
             <TrackCollectionPage
                 title={album.title ?? 'Альбом'}
                 kind="album"
                 albumId={album.id}
-                linkedTrackId={selected ? undefined : linkedTrack?.id}
-                notice={trackId && !linkedTrack ? 'Трек по ссылке не найден в этом альбоме.' : undefined}
+                linkedTrackId={linkedTrackId}
+                notice={trackId && linkedTrackId == null ? 'Трек по ссылке не найден в этом альбоме.' : undefined}
                 sharePath={albumHref(album.id)}
                 tracks={album.tracks}
                 cover={album.cover_url}
                 artists={album.artists}
                 activeTrack={activeTrack}
-                onPlay={(track, tracks) => {
-                    if (linkedTrack && !selected) setSelected(true)
-                    onPlay(track, tracks)
-                }}
+                onPlay={onPlay}
             />
         )
     }
