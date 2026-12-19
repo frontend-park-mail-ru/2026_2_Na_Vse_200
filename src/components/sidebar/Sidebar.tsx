@@ -112,7 +112,7 @@ export function Sidebar({ route, user, className = '', playlists, favoriteCount,
                     href={user ? '/profile' : '/login'}
                     data-link
                     aria-label={user ? 'Открыть профиль' : 'Войти в аккаунт'}
-                    aria-current={route === 'profile' ? 'page' : undefined}
+                    aria-current={route === 'profile' || route === 'music-portrait' ? 'page' : undefined}
                 >
                     <UserAvatar src={user?.avatar_url} className="sidebar__avatar" />
                     <span className="sidebar__account-copy">

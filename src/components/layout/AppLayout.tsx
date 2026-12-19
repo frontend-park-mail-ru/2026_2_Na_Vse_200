@@ -94,7 +94,7 @@ export function AppLayout({
                         href={user ? '/profile' : '/login'}
                         data-link
                         aria-label={user ? 'Открыть профиль' : 'Войти в аккаунт'}
-                        aria-current={route === 'profile' ? 'page' : undefined}
+                        aria-current={route === 'profile' || route === 'music-portrait' ? 'page' : undefined}
                     >
                         <UserAvatar src={user?.avatar_url} />
                     </a>

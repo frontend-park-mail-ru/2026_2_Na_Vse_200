@@ -147,7 +147,7 @@ export const AccountDialog = ({ action, user, onSuccess, onExpired }: AccountDia
                 </p>
                 <div className="account-dialog__actions">
                     <button
-                        className="profile-button profile-button--cancel account-dialog__button"
+                        className="profile-button account-dialog__button"
                         type="button"
                         onClick={modals.close}
                         disabled={state.pending}

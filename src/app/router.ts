@@ -4,6 +4,7 @@ import { ARTIST_ROUTE } from '../features/artist/route.ts'
 const routes = {
     '/': 'home',
     '/profile': 'profile',
+    '/profile/music-portrait': 'music-portrait',
     '/signup': 'signup',
     '/login': 'login',
     [ARTIST_ROUTE.path]: ARTIST_ROUTE.name,
@@ -23,6 +24,7 @@ type AppRoute = (typeof routes)[keyof typeof routes]
 const routeMeta: Record<AppRoute, { title: string; needsSession: boolean }> = {
     home: { title: 'Главная', needsSession: false },
     profile: { title: 'Профиль', needsSession: true },
+    'music-portrait': { title: 'Музыкальный портрет', needsSession: true },
     artist: { title: ARTIST_ROUTE.title, needsSession: true },
     album: { title: 'Альбом', needsSession: true },
     search: { title: 'Поиск', needsSession: true },

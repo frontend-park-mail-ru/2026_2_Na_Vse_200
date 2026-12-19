@@ -38,8 +38,20 @@
     overflow-wrap: anywhere;
 }
 
-.profile-page__hero > .profile-button {
+.profile-page__hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
     margin-left: auto;
+}
+
+.profile-button--statistics {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-decoration: none;
 }
 
 .profile-button {
@@ -152,7 +164,7 @@
         padding: 30px;
     }
 
-    .profile-page__hero > .profile-button {
+    .profile-page__hero-actions {
         margin-left: 0;
     }
 }
@@ -191,6 +203,9 @@
     .profile-page__hero > * {
         min-width: 0;
         max-width: 100%;
+    }
+    .profile-page__hero-actions {
+        justify-content: center;
     }
     .profile-page__actions {
         flex-direction: column;

@@ -1,5 +1,7 @@
 import { API_URL } from '../../config.ts'
 import { connectionAvailable } from '../offline/network.ts'
+import { createListeningTracker } from './listening.ts'
+import type { EntityId } from '../../types/domain.ts'
 
 export interface PlayableTrack {
     id: string | number
@@ -21,7 +23,6 @@ function getAudioUrl(track?: PlayableTrack): string {
     if (typeof track.id === 'number' && !Number.isFinite(track.id)) return ''
     const id = String(track.id)
     if (!id.trim()) return ''
-    // The backend resolves this ID to a database record and a file in its media directory.
     return `${API_URL}/tracks/${encodeURIComponent(id)}/audio`
 }
 
@@ -55,7 +56,7 @@ const createPositionSaver = (intervalMs = 500) => {
     }
 }
 
-/** One element per mount. Connectivity events never reset its source or buffered data. */
+
 export function createPlayer(audio: HTMLAudioElement = document.createElement('audio'), persistPosition = true) {
     audio.preload = 'metadata'
     audio.volume = 0.6136
@@ -65,6 +66,7 @@ export function createPlayer(audio: HTMLAudioElement = document.createElement('a
     let changingSource = false
     let disposed = false
     let onEnded = () => {}
+    const listening = createListeningTracker(audio)
     const listeners = new Set<() => void>()
     let state: PlaybackState = {
         available: false,
@@ -104,6 +106,7 @@ export function createPlayer(audio: HTMLAudioElement = document.createElement('a
         sync()
     }
     const failed = () => {
+        listening.pause()
         generation++
         state = {
             ...state,
@@ -154,6 +157,7 @@ export function createPlayer(audio: HTMLAudioElement = document.createElement('a
         }
     }
     if (persistPosition) window.addEventListener('storage', syncTab)
+    window.addEventListener('pagehide', listening.flush)
     const events: Record<string, () => void> = {
         loadedmetadata: () => {
             if (persistPosition) {
@@ -168,6 +172,7 @@ export function createPlayer(audio: HTMLAudioElement = document.createElement('a
         },
         durationchange: sync,
         timeupdate: () => {
+            if (!changingSource) listening.update(trackId)
             sync()
 
             if (trackId !== undefined && !changingSource && !audio.paused) {
@@ -176,13 +181,28 @@ export function createPlayer(audio: HTMLAudioElement = document.createElement('a
         },
         volumechange: sync,
         play: sync,
-        pause: sync,
-        playing: ready,
+        pause: () => {
+            if (audio.paused) listening.pause()
+            sync()
+        },
+        playing: () => {
+            if (!changingSource) listening.playing(trackId)
+            ready()
+        },
         canplay: ready,
-        waiting,
-        stalled: waiting,
+        waiting: () => {
+            listening.waiting()
+            waiting()
+        },
+        stalled: () => {
+            if (audio.readyState < 3) listening.waiting()
+            waiting()
+        },
+        seeking: listening.seeking,
+        seeked: () => listening.seeked(trackId),
         error: failed,
         ended: () => {
+            listening.finish()
             ready()
             onEnded()
         },
@@ -198,9 +218,17 @@ export function createPlayer(audio: HTMLAudioElement = document.createElement('a
         setOnEnded(listener: () => void) {
             onEnded = listener
         },
-        setTrack(track?: PlayableTrack) {
+        setListeningSession(user: EntityId | null, ready: boolean) {
+            listening.setSession(user, ready, trackId)
+        },
+        setTrack(track?: PlayableTrack, restart = false) {
             const next = getAudioUrl(track)
-            if (disposed || (next === source && trackId === track?.id)) return
+            if (disposed) return
+            if (next === source && trackId === track?.id) {
+                if (restart) listening.finish()
+                return
+            }
+            listening.finish()
             changingSource = true
             generation++
             source = next
@@ -244,6 +272,7 @@ export function createPlayer(audio: HTMLAudioElement = document.createElement('a
         },
         pause() {
             generation++
+            listening.pause()
             audio.pause()
 
             if (trackId !== undefined && !changingSource) {
@@ -268,6 +297,7 @@ export function createPlayer(audio: HTMLAudioElement = document.createElement('a
                 }
             }
             try {
+                listening.seeking()
                 audio.currentTime = target
                 if (trackId !== undefined && !changingSource) savePosition(trackId, audio.currentTime, true)
                 sync()
@@ -287,10 +317,12 @@ export function createPlayer(audio: HTMLAudioElement = document.createElement('a
             sync()
         },
         dispose() {
+            listening.finish()
             disposed = true
             generation++
             listeners.clear()
             if (persistPosition) window.removeEventListener('storage', syncTab)
+            window.removeEventListener('pagehide', listening.flush)
             for (const [event, handler] of Object.entries(events)) audio.removeEventListener(event, handler)
             audio.pause()
             audio.removeAttribute('src')

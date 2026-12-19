@@ -2,6 +2,7 @@ import { createElement } from '@navse200/my-react'
 
 const glyphs = {
     chevronRight: ['m9 4 8 8-8 8'],
+    chart: ['M3 3v18h18M8 16v-4m5 4V8m5 8V5'],
     heart: ['M20.8 8.8c0 4.4-8.8 10.2-8.8 10.2S3.2 13.2 3.2 8.8A4.8 4.8 0 0 1 12 6.1a4.8 4.8 0 0 1 8.8 2.7Z'],
     play: ['m8 5 11 7-11 7V5Z'],
     check: ['m5 12 4 4L19 6'],

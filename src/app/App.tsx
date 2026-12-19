@@ -5,6 +5,7 @@ import type { SearchKind } from '../features/music/api.ts'
 import { createAlbum, createSearch } from '../features/music/controllers.ts'
 import { favorites } from '../features/music/favorites.ts'
 import { createPlaylists } from '../features/music/playlists.ts'
+import { createMusicPortrait } from '../features/musicPortrait/controller.ts'
 import { loadCurrentRoom, readRoomInvite, RoomError } from '../features/rooms/api.ts'
 import { createRoomController, type RoomController } from '../features/rooms/controller.ts'
 import { RoomEntryStatus, RoomLobby, RoomPage } from '../features/rooms/RoomPage.tsx'
@@ -46,8 +47,12 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
     const albumController = createAlbum()
     const search = createSearch()
     const picker = createSearch(true)
+    const portrait = createMusicPortrait()
     const playlistActions = createPlaylistActions(playlists, picker, session, router)
     const account = createAccountActions(session, router, () => {
+        player.setListeningSession(null, false)
+        roomController?.setListeningSession(null, false)
+        portrait.reset()
         playback.reset()
         appStore.reset()
         artist.reset()
@@ -120,6 +125,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
             roomController &&
             (roomOwner !== owner || (inRoom ? roomKey !== nextKey : roomController.getState().access !== 'ready'))
         ) {
+            if (roomOwner !== owner) roomController.setListeningSession(null, false)
             roomController.dispose()
             roomController = undefined
             roomKey = ''
@@ -141,6 +147,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
                 roomKey = nextKey
                 roomOwner = owner
                 roomController = createRoomController(id, host, invite, roomChanged, session.clear, playlists.saveRoom)
+                roomController.setListeningSession(user.id, !session.getState().pending)
                 roomController.start()
             }
         }
@@ -157,6 +164,10 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
     }
 
     const retryFavorites = () => void favorites.load(session.getState().user?.id ?? null, true)
+    const retryPortrait = () => {
+        const { user, status } = session.getState()
+        if (user && (status === 'ready' || status === 'offline')) void portrait.load(user.id, true)
+    }
     const retry = async () => {
         await session.restore()
         if (disposed) return
@@ -303,6 +314,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
                         location={location}
                         session={sessionState}
                         account={account}
+                        portrait={{ state: portrait.getState(), onRetry: retryPortrait }}
                         offline={offline}
                         catalog={catalog}
                         artist={currentArtist}
@@ -380,6 +392,11 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
             router.navigate('/login?next=/profile', { replace: true })
             return
         }
+        if (route === 'music-portrait' && (status === 'ready' || status === 'offline')) {
+            if (user) void portrait.load(user.id, force)
+            else router.navigate('/login?next=/profile/music-portrait', { replace: true })
+            return
+        }
         if (status !== 'ready' && status !== 'offline') return
         if (route === 'search') {
             const query = url.searchParams.get('q') ?? ''
@@ -399,6 +416,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
         modals.close()
         artist.cancel()
         const { route, url } = getAppLocation(router)
+        if (route !== 'music-portrait') portrait.reset()
         resetRoomEntry()
         if (url.pathname !== roomEntryTarget) roomEntryTarget = ''
         if (route === 'search') searchVisit++
@@ -415,12 +433,17 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
     }
 
     const sessionChanged = () => {
+        const { status, user, pending } = session.getState()
+        const ready = status === 'ready' && !pending
+        player.setListeningSession(user?.id ?? null, ready)
+        roomController?.setListeningSession(user?.id ?? null, ready && roomOwner === String(user?.id))
+        if (portrait.getState().owner !== (user?.id ?? null)) portrait.reset()
         syncRoom()
-        const { status, user } = session.getState()
         if (status === 'ready' || status === 'offline') {
             if (!user && modals.getState().content) modals.close()
             playlists.load(user?.id ?? null, status === 'ready')
             void favorites.load(user?.id ?? null)
+            if (getAppLocation(router).route === 'music-portrait') syncRoute()
         }
         renderCurrent()
     }
@@ -439,7 +462,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
 
     const unsubscribe = [
         session.subscribe(sessionChanged),
-        ...[favorites, player, artist, appStore, playlists, albumController, search, picker].map(store =>
+        ...[favorites, player, artist, appStore, playlists, albumController, search, picker, portrait].map(store =>
             store.subscribe(renderCurrent),
         ),
         modals.subscribe(modalChanged),
@@ -457,6 +480,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
         albumController.cancel()
         search.cancel()
         picker.cancel()
+        portrait.reset()
         playback.dispose()
         player.dispose()
         roomController?.dispose()
