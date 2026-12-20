@@ -156,7 +156,6 @@ export function RoomEntryStatus({ retry }: { retry?: () => void }) {
 function Invitation({ controller }: { controller: RoomController }) {
     const [copied, setCopied] = useState(false)
     const [failed, setFailed] = useState(false)
-    const { qr } = controller.getState()
     const link = controller.getInvite()
     const copy = async () => {
         try {
@@ -173,30 +172,24 @@ function Invitation({ controller }: { controller: RoomController }) {
     }
     return (
         <Modal title="Пригласить друзей" className="room-dialog">
-            <div className="room-invite">
-                <div className="room-form">
-                    <p>Отправьте ссылку друзьям. Войти можно с аккаунтом 2une.</p>
-                    <label className="room-field">
-                        Ссылка для гостей
-                        <input className="room-invite__link" type="text" readOnly value={link} />
-                    </label>
-                    <button
-                        className="catalog-button room-icon-button room-invite__copy"
-                        type="button"
-                        onClick={() => void copy()}
-                    >
-                        {copied && <Icon name="check" size={18} />}
-                        {copied ? 'Ссылка скопирована' : 'Копировать ссылку'}
-                    </button>
-                    <span className="room-sr-only" role="status">
-                        {copied ? 'Ссылка скопирована.' : ''}
-                    </span>
-                    {failed && <p role="status">Скопируйте выделенную ссылку вручную.</p>}
-                </div>
-                <div className="room-invite__code">
-                    {qr ? <img src={qr} alt="QR-код для входа в комнату" /> : <p role="status">Готовим QR-код…</p>}
-                    <small>Откройте камерой телефона</small>
-                </div>
+            <div className="room-form room-invite">
+                <p>Отправьте ссылку друзьям. Войти можно с аккаунтом 2une.</p>
+                <label className="room-field">
+                    Ссылка для гостей
+                    <input className="room-invite__link" type="text" readOnly value={link} />
+                </label>
+                <button
+                    className="catalog-button room-icon-button room-invite__copy"
+                    type="button"
+                    onClick={() => void copy()}
+                >
+                    {copied && <Icon name="check" size={18} />}
+                    {copied ? 'Ссылка скопирована' : 'Копировать ссылку'}
+                </button>
+                <span className="room-sr-only" role="status">
+                    {copied ? 'Ссылка скопирована.' : ''}
+                </span>
+                {failed && <p role="status">Скопируйте выделенную ссылку вручную.</p>}
             </div>
         </Modal>
     )

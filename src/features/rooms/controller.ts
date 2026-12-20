@@ -35,7 +35,6 @@ interface RoomState {
     history: RoomItem[]
     historyStatus: 'loading' | 'ready' | 'failed'
     historyError: string
-    qr: string
 }
 
 function message(error: unknown) {
@@ -71,7 +70,6 @@ export function createRoomController(
     let historyTask: AbortController | undefined
     let commandVersion = 0
     let positionReceivedAt = 0
-    let loadingQr = false
     let state: RoomState = {
         access: 'loading',
         pending: false,
@@ -88,7 +86,6 @@ export function createRoomController(
         history: [],
         historyStatus: 'loading',
         historyError: '',
-        qr: '',
     }
 
     const update = (patch: Partial<RoomState>) => {
@@ -142,15 +139,6 @@ export function createRoomController(
             disconnected: false,
         })
         if (historyChanged) void refreshHistory()
-        if (getInvite() && !loadingQr) {
-            loadingQr = true
-            void import('qrcode')
-                .then(qr => qr.toDataURL(getInvite(), { width: 256, margin: 4, errorCorrectionLevel: 'M' }))
-                .then(qr => update({ qr }))
-                .catch(() => {
-                    loadingQr = false
-                })
-        }
     }
 
     async function refreshHistory() {
