@@ -1,6 +1,6 @@
 'use strict'
 
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import { transformAsync } from '@babel/core'
 import typescript from '@babel/preset-typescript'
 import jsx from '@babel/plugin-transform-react-jsx'
@@ -8,7 +8,21 @@ import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { transpileModule, ScriptTarget } from 'typescript'
 
-export default defineConfig({
+function devServer(mode: string) {
+    const target = loadEnv(mode, process.cwd(), 'DEV_API_TARGET').DEV_API_TARGET || 'http://127.0.0.1:8080'
+    return {
+        proxy: {
+            '^/api/v1/rooms/[^/]+/socket': {
+                target: target.replace(/^http/, 'ws'),
+                ws: true,
+            },
+            '/api': { target, changeOrigin: true },
+            '/health': { target, changeOrigin: true },
+        },
+    }
+}
+
+export default defineConfig(({ mode }) => ({
     ssr: { external: ['@navse200/my-react'] },
     plugins: [
         {
@@ -57,18 +71,7 @@ export default defineConfig({
             },
         },
     ],
-    server: {
-        proxy: {
-            '/api': {
-                target: 'http://127.0.0.1:8080',
-                changeOrigin: true,
-            },
-            '/health': {
-                target: 'http://127.0.0.1:8080',
-                changeOrigin: true,
-            },
-        },
-    },
+    server: devServer(mode),
     optimizeDeps: {
         include: ['@navse200/my-react'],
         rolldownOptions: {
@@ -80,4 +83,4 @@ export default defineConfig({
             },
         },
     },
-})
+}))

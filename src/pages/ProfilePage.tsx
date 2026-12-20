@@ -1,5 +1,6 @@
 import { createElement, useState } from '@navse200/my-react'
 import { UserAvatar } from '../components/profile/UserAvatar.tsx'
+import { Icon } from '../components/ui/Icon.tsx'
 import { EditProfileDialog } from '../components/profile/EditProfileDialog.tsx'
 import { AccountDialog } from '../components/profile/AccountDialog.tsx'
 import { modals } from '../components/modal/manager.ts'
@@ -51,9 +52,15 @@ export const ProfilePage = ({
             <div className="profile-page__hero">
                 <UserAvatar src={user.avatar_url} className="profile-page__avatar" />
                 <h2 className="profile-page__name">{user.display_name}</h2>
-                <button className="profile-button" type="button" onClick={edit} disabled={authAction}>
-                    Редактировать
-                </button>
+                <div className="profile-page__hero-actions">
+                    <button className="profile-button" type="button" onClick={edit} disabled={authAction}>
+                        Редактировать
+                    </button>
+                    <a className="profile-button profile-button--statistics" href="/profile/music-portrait" data-link>
+                        <Icon name="chart" size={22} />
+                        Статистика
+                    </a>
+                </div>
             </div>
             <p className="profile-page__notice" role="status">
                 {notice}

@@ -20,7 +20,9 @@ export function createAccountActions(
         notice = ''
         const canResume =
             next &&
-            (next === '/profile' || next === '/library' || next === '/favorites' || /^\/playlists\/[^/?#]+$/.test(next))
+            (['/profile', '/profile/music-portrait', '/library', '/favorites', '/rooms'].includes(next) ||
+                /^\/playlists\/[^/?#]+$/.test(next) ||
+                /^\/rooms\/[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}(?:\/host)?$/i.test(next))
         router.navigate(canResume ? next : '/')
     }
 

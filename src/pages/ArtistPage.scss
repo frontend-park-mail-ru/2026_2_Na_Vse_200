@@ -75,34 +75,12 @@
 }
 
 .artist-page__listen {
-    display: inline-flex;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 8px;
-    width: 122px;
-    min-height: 42px;
-    padding: 0 18px;
-    border: 0;
-    border-radius: 30px;
-    background: var(--color-accent-strong);
-    color: var(--color-on-accent);
-    font-size: 13px;
-    font-weight: 500;
-    cursor: pointer;
+    min-width: 122px;
 }
 
 .artist-page__listen-icon {
     flex-shrink: 0;
     transform: rotate(90deg);
-}
-
-.artist-page__listen:hover:not(:disabled) {
-    background: var(--color-accent-link);
-}
-
-.artist-page__listen:disabled {
-    opacity: 0.5;
-    cursor: default;
 }
 
 .artist-page__columns {

@@ -73,7 +73,7 @@ export function ArtistPage({
                     )}
                     <div className="artist-page__actions">
                         <button
-                            className="artist-page__listen"
+                            className="catalog-button artist-page__listen"
                             type="button"
                             disabled={!artist.tracks.length}
                             onClick={() => onTrackSelect(artist.tracks[0])}
