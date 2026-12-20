@@ -17,6 +17,7 @@ export function ArtistPage({
     artist,
     artistId,
     linkedTrackId,
+    trackId,
     activeTrack,
     onTrackSelect,
     tracksStatus,
@@ -81,7 +82,7 @@ export function ArtistPage({
                             <img className="artist-page__listen-icon" src={playIcon} alt="" />
                             Слушать
                         </button>
-                        <SharePublicLink key={artistId} path={artistHref(artistId)} />
+                        <SharePublicLink key={artistId} path={artistHref(artistId)} title="Поделиться исполнителем" />
                     </div>
                 </div>
             </header>
@@ -90,7 +91,9 @@ export function ArtistPage({
                     <h2 className="artist-page__section-title" id="artist-tracks-title">
                         Популярные треки
                     </h2>
+                    {trackId && linkedTrackId == null && <p role="status">Трек из ссылки недоступен.</p>}
                     <TrackList
+                        artistId={artistId}
                         tracks={tracks}
                         linkedTrackId={linkedTrackId}
                         activeTrack={activeTrack}

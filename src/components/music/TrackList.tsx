@@ -11,6 +11,7 @@ import './TrackList.scss'
 
 interface Props<T extends Track> {
     albumId?: Track['id']
+    artistId?: Track['id']
     linkedTrackId?: Track['id']
     tracks: T[]
     activeTrack?: { id: Track['id'] }
@@ -113,6 +114,7 @@ export function TrackLikeButton({ track }: { track: Track }) {
 
 export function TrackList<T extends Track>({
     albumId,
+    artistId,
     linkedTrackId,
     tracks,
     activeTrack,
@@ -149,7 +151,7 @@ export function TrackList<T extends Track>({
             {tracks.map((track, index) => {
                 const linked = linkedTrackId === track.id
                 const highlighted = linkedTrackId == null ? activeTrack?.id === track.id : linked
-                const sharePath = menuTrack === track.id ? trackHref(track, albumId) : undefined
+                const sharePath = menuTrack === track.id ? trackHref(track, albumId, artistId) : undefined
                 const liked = favorites.isLiked(track.id)
                 const canToggle = favorites.canToggle(track.id)
                 return (
@@ -176,10 +178,19 @@ export function TrackList<T extends Track>({
                         </button>
                         {menuTrack === track.id && (
                             <div className="track-list__menu">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        onTrackSelect(track)
+                                        setMenuTrack(null)
+                                    }}
+                                >
+                                    Слушать
+                                </button>
                                 {sharePath ? (
-                                    <SharePublicLink key={sharePath} path={sharePath} />
+                                    <SharePublicLink key={sharePath} path={sharePath} copyDirectly />
                                 ) : (
-                                    <button type="button" disabled title="Нет данных об альбоме или исполнителе">
+                                    <button type="button" disabled title="Для трека нет данных альбома или исполнителя">
                                         Поделиться
                                     </button>
                                 )}

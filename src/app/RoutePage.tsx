@@ -86,7 +86,15 @@ export function RoutePage({
         case 'home':
             return <HomePage {...catalog} {...trackList} />
         case 'artist':
-            return <artistFeature.Page artist={artist} artistId={id} {...trackList} offline={offline} />
+            return (
+                <artistFeature.Page
+                    artist={artist}
+                    artistId={id}
+                    trackId={location.trackId}
+                    {...trackList}
+                    offline={offline}
+                />
+            )
         case 'album':
             return (
                 <AlbumPage

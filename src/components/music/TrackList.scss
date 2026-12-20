@@ -157,7 +157,7 @@
     cursor: default;
 }
 
-.track-list__menu button:hover,
+.track-list__menu button:hover:not(:disabled),
 .track-list__menu a:hover {
     background: var(--color-track-menu-hover);
 }

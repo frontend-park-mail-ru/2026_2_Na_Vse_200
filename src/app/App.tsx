@@ -228,9 +228,22 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
         const linkedTrack = location.trackId
             ? visibleTracks.find(track => String(track.id) === location.trackId)
             : undefined
-        if (catalogAudio && linkedTrack && pendingTrackId === location.trackId) {
-            pendingTrackId = undefined
-            playback.prepare(linkedTrack, routeQueue)
+        const collectionReady =
+            (route === 'artist' && artistState.id === id && artistState.status === 'ready') ||
+            (route === 'album' && albumState.id === id && albumState.status === 'ready')
+        if (pendingTrackId && pendingTrackId === location.trackId) {
+            if (route === 'album' || route === 'artist') {
+                if (collectionReady && (status === 'ready' || status === 'offline')) {
+                    pendingTrackId = undefined
+                    if (linkedTrack && catalogAudio) {
+                        playback.playFrom(linkedTrack, routeQueue)
+                        return
+                    }
+                }
+            } else if (linkedTrack && catalogAudio) {
+                pendingTrackId = undefined
+                playback.prepare(linkedTrack, routeQueue)
+            }
         }
         const { queue, activeTrack } = playback.sync(
             routeQueue,
@@ -445,10 +458,10 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
     }
 
     const handleRoute = () => {
-        modals.close()
-        artist.cancel()
         const { route, url, trackId } = getAppLocation(router)
         pendingTrackId = trackId
+        modals.close()
+        artist.cancel()
         if (route !== 'music-portrait') portrait.reset()
         resetRoomEntry()
         if (url.pathname !== roomEntryTarget) roomEntryTarget = ''

@@ -102,7 +102,7 @@ export function TrackCollectionPage({
                     )}
                     {description && <p className="track-collection__description">{description}</p>}
                     <div className="track-collection__actions">
-                        {sharePath && <SharePublicLink key={sharePath} path={sharePath} />}
+                        {sharePath && <SharePublicLink key={sharePath} path={sharePath} title="Поделиться альбомом" />}
                         {tracks.length > 0 && (
                             <button className="catalog-button" type="button" onClick={() => onPlay(tracks[0], tracks)}>
                                 <img className="track-collection__play" src={play} alt="" /> Слушать

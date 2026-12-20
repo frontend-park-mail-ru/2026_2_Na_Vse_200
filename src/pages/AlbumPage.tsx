@@ -25,7 +25,7 @@ export function AlbumPage({ trackId, linkedTrackId, album, status, error, active
                 kind="album"
                 albumId={album.id}
                 linkedTrackId={linkedTrackId}
-                notice={trackId && linkedTrackId == null ? 'Трек по ссылке не найден в этом альбоме.' : undefined}
+                notice={trackId && linkedTrackId == null ? 'Трек из ссылки недоступен.' : undefined}
                 sharePath={albumHref(album.id)}
                 tracks={album.tracks}
                 cover={album.cover_url}

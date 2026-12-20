@@ -2,12 +2,13 @@ import { artistHref } from '../artist/route.ts'
 import type { EntityId, Track } from '../../types/domain.ts'
 
 export const albumHref = (id: EntityId) => `/albums/${encodeURIComponent(id)}`
-export function trackHref(track: Track, albumId = track.album_id ?? track.album?.id) {
-    if (track.id === '') return undefined
+export function trackHref(track: Track, albumId = track.album_id ?? track.album?.id, artistId?: EntityId) {
+    if (!String(track.id).trim()) return undefined
     const params = new URLSearchParams({ track: String(track.id) })
-    if (albumId != null && albumId !== '') return albumHref(albumId) + '?' + params
+    if (albumId != null && String(albumId).trim()) return albumHref(albumId) + '?' + params
+    if (artistId != null && String(artistId).trim()) return artistHref(artistId) + '?' + params
     for (const artist of [...(track.artists ?? []), track.artist]) {
-        if (typeof artist === 'object' && artist?.id != null && artist.id !== '')
+        if (typeof artist === 'object' && artist?.id != null && String(artist.id).trim())
             return artistHref(artist.id) + '?' + params
     }
     return undefined
