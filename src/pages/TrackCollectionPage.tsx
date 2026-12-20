@@ -9,7 +9,7 @@ import { trackCount } from '../features/music/catalog.ts'
 import { errorMessage } from '../shared/lib/forms.ts'
 import type { CatalogStatus, Track, TrackArtist } from '../types/domain.ts'
 import play from '../assets/artist/figma/listen-play.svg'
-import shuffle from '../assets/catalog/shuffle.png'
+import shuffle from '../assets/generated/catalog/shuffle.webp'
 import './CatalogPages.scss'
 
 interface Props {

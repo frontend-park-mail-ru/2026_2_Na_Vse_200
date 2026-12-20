@@ -10,7 +10,10 @@
         "node": ">=24.11.0"
     },
     "scripts": {
+        "optimize:images": "node scripts/optimize-images.ts",
+        "prestart": "npm run optimize:images",
         "start": "npm run build:packages && vite --host 127.0.0.1",
+        "prebuild": "npm run optimize:images",
         "build": "npm run typecheck && vite build",
         "build:packages": "npm run build --workspace @navse200/my-react",
         "typecheck": "npm run build:packages && tsc --noEmit && tsc -p tsconfig.sw.json",
