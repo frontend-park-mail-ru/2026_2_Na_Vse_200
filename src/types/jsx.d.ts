@@ -16,9 +16,16 @@ interface DOMProps {
     onKeyDown?: (event: KeyboardEvent) => void
     onClose?: (event: Event) => void
     onClick?: (event: MouseEvent) => void
+    onPointerDown?: (event: PointerEvent) => void
+    onPointerMove?: (event: PointerEvent) => void
+    onPointerUp?: (event: PointerEvent) => void
+    onPointerCancel?: (event: PointerEvent) => void
+    onLostPointerCapture?: (event: PointerEvent) => void
     onChange?: (event: Event) => void
     onInput?: (event: Event) => void
     onBlur?: (event: FocusEvent) => void
+    onFocusIn?: (event: FocusEvent) => void
+    onFocusOut?: (event: FocusEvent) => void
     onError?: (event: Event) => void
     onSubmit?: (event: SubmitEvent) => void
     [name: `aria-${string}`]: string | boolean | undefined
@@ -33,6 +40,7 @@ interface InputProps extends DOMProps {
     placeholder?: string
     autoComplete?: string
     required?: boolean
+    readOnly?: boolean
     disabled?: boolean
     value?: string | number
     min?: string | number

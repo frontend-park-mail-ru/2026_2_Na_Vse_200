@@ -49,7 +49,7 @@ export class VanillaRouter {
             return this
         }
 
-        const destination = `${target.pathname}${target.search}`
+        const destination = `${target.pathname}${target.search}${target.hash}`
         if (replace) window.history.replaceState({}, '', destination)
         else window.history.pushState({}, '', destination)
         this.dispatchRoute()

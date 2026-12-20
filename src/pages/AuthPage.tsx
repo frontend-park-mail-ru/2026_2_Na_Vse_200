@@ -145,7 +145,14 @@ export const AuthPage = (props: AuthPageProps) => {
                     </form>
                     <p className="auth-page__switch">
                         {registration ? 'Уже есть аккаунт? ' : 'Нет аккаунта? '}
-                        <a className="auth-page__switch-link" href={registration ? '/login' : '/signup'} data-link>
+                        <a
+                            className="auth-page__switch-link"
+                            href={
+                                (registration ? '/login' : '/signup') +
+                                (props.next ? `?next=${encodeURIComponent(props.next)}` : '')
+                            }
+                            data-link
+                        >
                             {registration ? 'Войти' : 'Зарегистрироваться'}
                         </a>
                     </p>

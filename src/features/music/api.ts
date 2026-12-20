@@ -37,7 +37,7 @@ function optionalStrings(value: Record<string, unknown>, keys: string[]): boolea
             typeof value[key] === 'string',
     )
 }
-function isCollectionItem(value: unknown): value is CollectionItem {
+export function isCollectionItem(value: unknown): value is CollectionItem {
     return (
         isRecord(value) &&
         (typeof value.id === 'string' || typeof value.id === 'number') &&

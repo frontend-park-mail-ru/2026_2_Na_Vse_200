@@ -11,6 +11,8 @@ import { LibraryPage } from '../pages/LibraryPage.tsx'
 import { NotFoundPage } from '../pages/NotFoundPage.tsx'
 import { PlaylistPage } from '../pages/PlaylistPage.tsx'
 import { ProfilePage } from '../pages/ProfilePage.tsx'
+import { MusicPortraitPage } from '../pages/MusicPortraitPage.tsx'
+import type { MusicPortraitPageProps } from '../pages/MusicPortraitPage.types.ts'
 import { SearchPage } from '../pages/SearchPage.tsx'
 import { TrackCollectionPage } from '../pages/TrackCollectionPage.tsx'
 import type { CatalogStatus, Track } from '../types/domain.ts'
@@ -31,6 +33,7 @@ interface Props {
     location: ReturnType<typeof getAppLocation>
     session: SessionState
     account: ReturnType<typeof createAccountActions>
+    portrait: Pick<MusicPortraitPageProps, 'state' | 'onRetry'>
     offline: boolean
     catalog: ReturnType<typeof appStore.getState>
     artist: ArtistPageProps['artist']
@@ -57,6 +60,7 @@ export function RoutePage({
     location,
     session,
     account,
+    portrait,
     offline,
     catalog,
     artist,
@@ -145,6 +149,12 @@ export function RoutePage({
                     {...collectionProps}
                 />
             )
+        case 'music-portrait':
+            return user ? (
+                <MusicPortraitPage {...portrait} {...collectionProps} />
+            ) : (
+                <p role="status">Войдите, чтобы посмотреть статистику.</p>
+            )
         case 'profile':
             return user ? (
                 <fieldset className="offline-auth" disabled={offline}>
@@ -168,15 +178,21 @@ export function RoutePage({
                         <AuthPage
                             key="login"
                             mode="login"
+                            next={url.searchParams.get('next') ?? undefined}
                             notice={account.getNotice()}
                             onAuthenticated={account.authenticated}
                         />
                     ) : (
-                        <AuthPage key="signup" mode="signup" onRegistered={account.authenticated} />
+                        <AuthPage
+                            key="signup"
+                            mode="signup"
+                            next={url.searchParams.get('next') ?? undefined}
+                            onRegistered={account.authenticated}
+                        />
                     )}
                 </fieldset>
             )
-        case 'not-found':
+        default:
             return <NotFoundPage />
     }
 }

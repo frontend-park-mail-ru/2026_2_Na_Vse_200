@@ -68,16 +68,18 @@ export function ArtistPage({
                             {artist.monthly_listeners.toLocaleString('ru-RU')} слушателей в месяц
                         </p>
                     )}
-                    <button
-                        className="artist-page__listen"
-                        type="button"
-                        disabled={!artist.tracks.length}
-                        onClick={() => onTrackSelect(artist.tracks[0])}
-                    >
-                        <img className="artist-page__listen-icon" src={playIcon} alt="" />
-                        Слушать
-                    </button>
-                    <SharePublicLink key={artistId} path={artistHref(artistId)} />
+                    <div className="artist-page__actions">
+                        <button
+                            className="catalog-button artist-page__listen"
+                            type="button"
+                            disabled={!artist.tracks.length}
+                            onClick={() => onTrackSelect(artist.tracks[0])}
+                        >
+                            <img className="artist-page__listen-icon" src={playIcon} alt="" />
+                            Слушать
+                        </button>
+                        <SharePublicLink key={artistId} path={artistHref(artistId)} />
+                    </div>
                 </div>
             </header>
             <div className="artist-page__columns">

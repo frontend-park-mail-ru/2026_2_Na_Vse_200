@@ -11,6 +11,7 @@ export function AppLayout({
     onTrackSelect,
     tracks,
     activeTrack,
+    roomPlayer,
     sessionError,
     player,
     playlists,
@@ -19,7 +20,8 @@ export function AppLayout({
     onCreatePlaylist,
     children,
 }: AppLayoutProps) {
-    const showPlayer = Boolean(activeTrack)
+    const inRoom = route.startsWith('room-')
+    const showPlayer = Boolean(roomPlayer || (!inRoom && activeTrack))
     const [queueOpen, setQueueOpen] = useState(false)
     if (route === 'signup' || route === 'login' || route === 'not-found') {
         return (
@@ -30,7 +32,7 @@ export function AppLayout({
     }
     return (
         <div
-            className={activeTrack ? 'app-shell application__layout' : 'app-shell application__layout app-shell--guest'}
+            className={showPlayer ? 'app-shell application__layout' : 'app-shell application__layout app-shell--guest'}
             onClick={event => {
                 if (!(event.target as Element | null)?.closest('.player__queue-panel, .player__queue-button'))
                     setQueueOpen(false)
@@ -56,7 +58,7 @@ export function AppLayout({
                 onCreate={onCreatePlaylist}
             />
             <div className="app-shell__main-column">
-                {!user && (
+                {!user && !inRoom && (
                     <nav className="app-shell__auth" aria-label="Аккаунт">
                         <a className="app-shell__auth-link" href="/login" data-link>
                             Войти
@@ -81,10 +83,18 @@ export function AppLayout({
                         Медиатека
                     </a>
                     <a
+                        href="/rooms"
+                        data-link
+                        aria-label="Музыкальная комната"
+                        aria-current={inRoom || route === 'rooms' ? 'page' : undefined}
+                    >
+                        Комната
+                    </a>
+                    <a
                         href={user ? '/profile' : '/login'}
                         data-link
                         aria-label={user ? 'Открыть профиль' : 'Войти в аккаунт'}
-                        aria-current={route === 'profile' ? 'page' : undefined}
+                        aria-current={route === 'profile' || route === 'music-portrait' ? 'page' : undefined}
                     >
                         <UserAvatar src={user?.avatar_url} />
                     </a>
@@ -100,9 +110,10 @@ export function AppLayout({
             </div>
             {showPlayer && (
                 <Player
-                    player={player}
+                    player={roomPlayer ? undefined : player}
                     className="app-shell__player"
-                    track={activeTrack}
+                    track={roomPlayer ? roomPlayer.track : activeTrack}
+                    room={roomPlayer?.options}
                     tracks={tracks}
                     onTrackSelect={onTrackSelect}
                     queueOpen={queueOpen}
