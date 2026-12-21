@@ -27,6 +27,7 @@ export function createPlaylistActions(
                 />,
             )
         },
+        changeShare: playlists.changeShare,
         addTracks(playlist: Playlist) {
             picker.load('', 'tracks')
             modals.open(

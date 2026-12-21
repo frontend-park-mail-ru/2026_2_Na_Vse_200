@@ -20,6 +20,7 @@ export interface PlaylistCard {
 }
 
 export interface Playlist extends PlaylistCard {
+    isShared: boolean
     description: string
     tracks: Track[]
 }
@@ -76,7 +77,7 @@ function readLocalPlaylist(value: unknown): Playlist | undefined {
     )
         return
     const { id, name, description, cover, tracks } = value
-    return { id, name, description, cover, tracks, trackCount: tracks.length }
+    return { id, name, description, cover, tracks, trackCount: tracks.length, isShared: false }
 }
 
 function parseCard(value: unknown): PlaylistCard {
@@ -101,7 +102,7 @@ function parsePlaylist(value: unknown): Playlist {
     ) {
         throw new Error('Сервер вернул неверный состав плейлиста.')
     }
-    return { ...card, description: value.description, tracks: value.tracks }
+    return { ...card, isShared: value.is_shared === true, description: value.description, tracks: value.tracks }
 }
 
 function detailsForm(details: PlaylistDetails) {
@@ -114,6 +115,61 @@ function detailsForm(details: PlaylistDetails) {
 
 const playlistPath = (id: string) => '/playlists/' + encodeURIComponent(id)
 const combinedSignal = (signal: AbortSignal) => AbortSignal.any([signal, AbortSignal.timeout(15000)])
+
+export class PlaylistAccessError extends Error {
+    constructor(public status: number) {
+        super(
+            status === 401
+                ? 'Войдите, чтобы управлять доступом к плейлисту.'
+                : status === 403
+                  ? 'Нет доступа или истёк CSRF-токен. Обновите страницу.'
+                  : status === 404
+                    ? 'Плейлист недоступен. Возможно, владелец удалил его или ограничил доступ по ссылке.'
+                    : status >= 500
+                      ? 'Ошибка сервера. Попробуйте ещё раз позже.'
+                      : 'Не удалось выполнить запрос к плейлисту.',
+        )
+    }
+}
+
+// Данные по ссылке не попадают в медиатеку владельца и офлайн-кэш.
+export function createSharedPlaylist() {
+    const store = createStore<{ token: string; detail: Playlist | null; status: CatalogStatus; error: string }>({
+        token: '',
+        detail: null,
+        status: 'idle',
+        error: '',
+    })
+    let request: AbortController | undefined
+    function clear() {
+        request?.abort()
+        request = undefined
+        store.setState({ token: '', detail: null, status: 'idle', error: '' })
+    }
+    async function load(token: string) {
+        request?.abort()
+        const current = new AbortController()
+        request = current
+        store.setState({ token, detail: null, status: 'loading', error: '' })
+        try {
+            const { response, body } = await requestJson('/shared/playlists/' + encodeURIComponent(token), {
+                signal: combinedSignal(current.signal),
+                cache: 'no-store',
+                credentials: 'omit',
+            })
+            if (current.signal.aborted) return
+            if (response.status === 404) {
+                store.setState({ status: 'ready' })
+                return
+            }
+            if (!response.ok) throw new PlaylistAccessError(response.status)
+            store.setState({ detail: parsePlaylist(body), status: 'ready' })
+        } catch (failure) {
+            if (!current.signal.aborted) store.setState({ status: 'error', error: errorMessage(failure) })
+        }
+    }
+    return { getState: store.getState, subscribe: store.subscribe, load, clear }
+}
 
 export function createPlaylists() {
     const store = createStore(initial())
@@ -150,6 +206,7 @@ export function createPlaylists() {
         store.setState({ detailId: id, detail: null, detailStatus: 'loading', detailError: '' })
         try {
             const { response, body } = await requestJson(playlistPath(id), {
+                cache: 'no-store',
                 signal: combinedSignal(AbortSignal.any([session.signal, request.signal])),
             })
             if (request.signal.aborted) return
@@ -282,6 +339,36 @@ export function createPlaylists() {
         return session.signal
     }
 
+    function setShared(id: string, isShared: boolean) {
+        const { detail } = store.getState()
+        if (detail?.id === id && detail.isShared !== isShared) store.setState({ detail: { ...detail, isShared } })
+    }
+
+    async function changeShare(id: string, method: 'POST' | 'DELETE') {
+        const signal = ownerSignal()
+        const { response, body } = await requestJson(playlistPath(id) + '/share', {
+            method,
+            signal: combinedSignal(signal),
+            cache: 'no-store',
+        })
+        requireCurrent(signal)
+        if (response.status !== (method === 'POST' ? 200 : 204)) throw new PlaylistAccessError(response.status)
+        if (method === 'DELETE') {
+            setShared(id, false)
+            return ''
+        }
+        if (
+            !isRecord(body) ||
+            typeof body.share_token !== 'string' ||
+            !body.share_token.trim() ||
+            /^\.{1,2}$/.test(body.share_token)
+        ) {
+            throw new Error('Сервер не вернул корректную ссылку.')
+        }
+        setShared(id, true)
+        return new URL('/shared/playlists/' + encodeURIComponent(body.share_token), window.location.origin).href
+    }
+
     const requestPlaylist = async (path: string, options: Parameters<typeof requestJson>[1]) => {
         const signal = ownerSignal()
         const { response, body } = await requestJson(path, { ...options, signal: combinedSignal(signal) })
@@ -341,6 +428,7 @@ export function createPlaylists() {
         ...store,
         load,
         loadDetail,
+        changeShare,
         loadList,
         refresh() {
             void loadList()

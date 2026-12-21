@@ -8,7 +8,7 @@ import { FormField } from '../components/ui/FormField.tsx'
 import type { FormFieldProps } from '../components/ui/FormField.types.ts'
 import type { FieldErrors, FormState } from '../types/domain.ts'
 import type { AuthPageProps } from './AuthPage.types.ts'
-import logo from '../assets/2une-dark-transparent.png'
+import logo from '../assets/generated/2une-dark-transparent.webp'
 import './AuthPage.scss'
 
 export const AuthPage = (props: AuthPageProps) => {

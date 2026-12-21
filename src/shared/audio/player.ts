@@ -266,8 +266,14 @@ export function createPlayer(audio: HTMLAudioElement = document.createElement('a
                 await audio.play()
                 if (disposed || request !== generation) return
                 ready()
-            } catch {
-                if (!disposed && request === generation) failed()
+            } catch (error) {
+                if (disposed || request !== generation) return
+                if (error instanceof DOMException && error.name === 'NotAllowedError') {
+                    state = { ...state, loading: false, error: 'Нажмите «Воспроизвести», чтобы начать прослушивание.' }
+                    sync()
+                } else {
+                    failed()
+                }
             }
         },
         pause() {

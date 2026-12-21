@@ -10,7 +10,6 @@ interface Props {
     layout: AppLayoutProps
     sessionStatus: SessionState['status']
     needsSession: boolean
-    offline: boolean
     onRetry: () => void
     importMessage: string
     importFailed: boolean
@@ -24,7 +23,6 @@ export function AppShell({
     layout,
     sessionStatus,
     needsSession,
-    offline,
     onRetry,
     importMessage,
     importFailed,
@@ -55,14 +53,6 @@ export function AppShell({
 
     return (
         <div className="application">
-            {offline ? (
-                <div className="offline-banner" role="status">
-                    Нет соединения. Доступны сохранённые экраны; вход и изменения требуют интернета.
-                    <button className="offline-banner__retry" type="button" onClick={onRetry}>
-                        Проверить соединение
-                    </button>
-                </div>
-            ) : null}
             {content}
             {importMessage && (
                 <div className="favorites-error" role="status">

@@ -1,5 +1,6 @@
 import { createElement, useState } from '@navse200/my-react'
 import { Modal } from '../../components/modal/Modal.tsx'
+import { CopyLinkDialog } from '../../components/modal/CopyLinkDialog.tsx'
 import { modals } from '../../components/modal/manager.ts'
 import { CatalogSearchField } from '../../components/music/CatalogSearchField.tsx'
 import { TrackDetails } from '../../components/music/TrackList.tsx'
@@ -154,51 +155,14 @@ export function RoomEntryStatus({ retry }: { retry?: () => void }) {
 }
 
 function Invitation({ controller }: { controller: RoomController }) {
-    const [copied, setCopied] = useState(false)
-    const [failed, setFailed] = useState(false)
-    const { qr } = controller.getState()
-    const link = controller.getInvite()
-    const copy = async () => {
-        try {
-            await navigator.clipboard.writeText(link)
-            setFailed(false)
-            setCopied(true)
-        } catch {
-            setCopied(false)
-            setFailed(true)
-            const input = document.querySelector<HTMLInputElement>('.room-invite__link')
-            input?.focus()
-            input?.select()
-        }
-    }
     return (
-        <Modal title="Пригласить друзей" className="room-dialog">
-            <div className="room-invite">
-                <div className="room-form">
-                    <p>Отправьте ссылку друзьям. Войти можно с аккаунтом 2une.</p>
-                    <label className="room-field">
-                        Ссылка для гостей
-                        <input className="room-invite__link" type="text" readOnly value={link} />
-                    </label>
-                    <button
-                        className="catalog-button room-icon-button room-invite__copy"
-                        type="button"
-                        onClick={() => void copy()}
-                    >
-                        {copied && <Icon name="check" size={18} />}
-                        {copied ? 'Ссылка скопирована' : 'Копировать ссылку'}
-                    </button>
-                    <span className="room-sr-only" role="status">
-                        {copied ? 'Ссылка скопирована.' : ''}
-                    </span>
-                    {failed && <p role="status">Скопируйте выделенную ссылку вручную.</p>}
-                </div>
-                <div className="room-invite__code">
-                    {qr ? <img src={qr} alt="QR-код для входа в комнату" /> : <p role="status">Готовим QR-код…</p>}
-                    <small>Откройте камерой телефона</small>
-                </div>
-            </div>
-        </Modal>
+        <CopyLinkDialog
+            title="Пригласить друзей"
+            link={controller.getInvite()}
+            description="Отправьте ссылку друзьям. Войти можно с аккаунтом 2une."
+            label="Ссылка для гостей"
+            copiedButtonLabel="Ссылка скопирована"
+        />
     )
 }
 
@@ -463,29 +427,6 @@ function FinishRoom({ controller, navigate }: { controller: RoomController; navi
     )
 }
 
-interface QueueDrag {
-    pointer: number
-    list: HTMLOListElement
-    viewport: HTMLElement
-    index: number
-    revision: number
-    order: string[]
-    startY: number
-    grabOffset: number
-    x: number
-    y: number
-    frame: number
-}
-
-function dropIndex(drag: QueueDrag) {
-    const { left, right } = drag.list.getBoundingClientRect()
-    const { top, bottom } = drag.viewport.getBoundingClientRect()
-    if (drag.x < left || drag.x > right || drag.y < top || drag.y > bottom) return drag.index
-    const rows = Array.from(drag.list.children).filter(row => !row.classList.contains('room-list__ghost'))
-    const index = rows.findIndex(row => drag.y < row.getBoundingClientRect().bottom)
-    return index === -1 ? rows.length - 1 : index
-}
-
 function RoomQueue({
     room,
     host,
@@ -497,111 +438,22 @@ function RoomQueue({
     disabled: boolean
     controller: RoomController
 }) {
-    const [gesture] = useState<{ drag: QueueDrag | null }>({ drag: null })
-    const [preview, setPreview] = useState<{ from: number; to: number; top: number } | null>(null)
-    const draggedItem = preview ? room.queue.find(item => item.id === gesture.drag?.order[preview.from]) : undefined
-
-    const move = (from: number, to: number, order: string[], revision: number) => {
-        if (disabled || to < 0 || to >= order.length || from === to) return
-        const [item] = order.splice(from, 1)
-        order.splice(to, 0, item)
-        void controller.reorder(order, revision)
-    }
-
-    const stop = () => {
-        if (!gesture.drag) return
-        cancelAnimationFrame(gesture.drag.frame)
-        gesture.drag = null
-        setPreview(null)
-    }
-
-    const start = (event: PointerEvent, index: number) => {
-        if (event.button !== 0 || gesture.drag) return
-        const handle = event.currentTarget as HTMLButtonElement
-        const row = handle.closest('li')
-        const list = handle.closest('ol')
-        const viewport = list?.closest<HTMLElement>('.app-shell__content')
-        if (!row || !list || !viewport) return
-        handle.setPointerCapture(event.pointerId)
-        const drag = {
-            pointer: event.pointerId,
-            list,
-            viewport,
-            index,
-            revision: room.revision,
-            order: room.queue.map(item => item.id),
-            startY: event.clientY,
-            grabOffset: event.clientY - row.getBoundingClientRect().top,
-            x: event.clientX,
-            y: event.clientY,
-            frame: 0,
-        }
-        gesture.drag = drag
-        const follow = () => {
-            if (gesture.drag !== drag || !list.isConnected) return
-            if (Math.abs(drag.y - drag.startY) >= 5) {
-                const { top, bottom } = viewport.getBoundingClientRect()
-                const { left, right } = list.getBoundingClientRect()
-                if (drag.x >= left && drag.x <= right) {
-                    if (drag.y < top + 36) viewport.scrollTop -= 8
-                    else if (drag.y > bottom - 36) viewport.scrollTop += 8
-                }
-                const to = dropIndex(drag)
-                const ghostTop = drag.y - list.getBoundingClientRect().top - drag.grabOffset
-                setPreview(previous =>
-                    previous?.to === to && previous.top === ghostTop ? previous : { from: index, to, top: ghostTop },
-                )
-            }
-            drag.frame = requestAnimationFrame(follow)
-        }
-        drag.frame = requestAnimationFrame(follow)
-    }
-
-    const updatePointer = (event: PointerEvent) => {
-        const drag = gesture.drag
-        if (drag?.pointer !== event.pointerId) return
-        drag.x = event.clientX
-        drag.y = event.clientY
-        return drag
+    const move = (index: number, offset: -1 | 1) => {
+        const next = index + offset
+        if (disabled || !host || next < 0 || next >= room.queue.length) return
+        const order = room.queue.map(item => item.id)
+        ;[order[index], order[next]] = [order[next], order[index]]
+        void controller.reorder(order, room.revision)
     }
 
     return (
-        <ol
-            className={`track-list room-list${host ? ' room-list--manage' : ''}`}
-            aria-label="Общая очередь"
-            onPointerMove={updatePointer}
-            onPointerUp={event => {
-                const drag = updatePointer(event)
-                if (!drag) return
-                stop()
-                if (Math.abs(drag.y - drag.startY) >= 5) {
-                    move(drag.index, dropIndex(drag), drag.order, drag.revision)
-                }
-            }}
-            onPointerCancel={event => {
-                if (gesture.drag?.pointer === event.pointerId) stop()
-            }}
-            onLostPointerCapture={event => {
-                if (gesture.drag?.pointer === event.pointerId) stop()
-            }}
-        >
+        <ol className="track-list room-list" aria-label="Общая очередь">
             {room.queue.map((item, index) => (
                 <li
                     key={item.id}
                     className={
                         'track-list__item' +
-                        (preview?.from === index
-                            ? ' room-list__dragging'
-                            : controller.getState().addedItem === item.id
-                              ? ' track-list__item--active'
-                              : '')
-                    }
-                    data-drop-side={
-                        preview?.to === index && preview.from !== index
-                            ? preview.from < index
-                                ? 'after'
-                                : 'before'
-                            : undefined
+                        (controller.getState().addedItem === item.id ? ' track-list__item--active' : '')
                     }
                 >
                     <TrackDetails track={item.track} index={index} />
@@ -610,26 +462,26 @@ function RoomQueue({
                         <div className="room-list__actions">
                             {host && (
                                 <button
-                                    className="room-control room-drag-handle"
+                                    className="room-control"
                                     type="button"
-                                    title="Перетащить трек"
-                                    aria-label={`Переместить «${item.track.title}»`}
-                                    aria-keyshortcuts="ArrowUp ArrowDown"
-                                    disabled={disabled || room.queue.length < 2}
-                                    onPointerDown={event => start(event, index)}
-                                    onKeyDown={event => {
-                                        if (event.key === 'Escape') stop()
-                                        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
-                                        event.preventDefault()
-                                        move(
-                                            index,
-                                            index + (event.key === 'ArrowUp' ? -1 : 1),
-                                            room.queue.map(track => track.id),
-                                            room.revision,
-                                        )
-                                    }}
+                                    title="Переместить вверх"
+                                    aria-label={`Переместить «${item.track.title}» вверх`}
+                                    disabled={disabled || index === 0}
+                                    onClick={() => move(index, -1)}
                                 >
-                                    <span className="room-drag-grip" aria-hidden="true" />
+                                    <Icon name="arrowUp" size={18} />
+                                </button>
+                            )}
+                            {host && (
+                                <button
+                                    className="room-control"
+                                    type="button"
+                                    title="Переместить вниз"
+                                    aria-label={`Переместить «${item.track.title}» вниз`}
+                                    disabled={disabled || index === room.queue.length - 1}
+                                    onClick={() => move(index, 1)}
+                                >
+                                    <Icon name="arrowDown" size={18} />
                                 </button>
                             )}
                             <button
@@ -646,16 +498,6 @@ function RoomQueue({
                     )}
                 </li>
             ))}
-            {preview && draggedItem && (
-                <li
-                    className="track-list__item track-list__item--active room-list__ghost"
-                    aria-hidden="true"
-                    style={{ transform: `translateY(${preview.top}px)` }}
-                >
-                    <TrackDetails track={draggedItem.track} index={preview.from} />
-                    <small className="room-list__author">{draggedItem.added_by}</small>
-                </li>
-            )}
         </ol>
     )
 }

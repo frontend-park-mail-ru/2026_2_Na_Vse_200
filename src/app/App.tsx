@@ -4,7 +4,7 @@ import { artistFeature } from '../features/artist/feature.ts'
 import type { SearchKind } from '../features/music/api.ts'
 import { createAlbum, createSearch } from '../features/music/controllers.ts'
 import { favorites } from '../features/music/favorites.ts'
-import { createPlaylists } from '../features/music/playlists.ts'
+import { createPlaylists, createSharedPlaylist } from '../features/music/playlists.ts'
 import { createMusicPortrait } from '../features/musicPortrait/controller.ts'
 import { loadCurrentRoom, readRoomInvite, RoomError } from '../features/rooms/api.ts'
 import { createRoomController, type RoomController } from '../features/rooms/controller.ts'
@@ -18,7 +18,7 @@ import { createAccountActions } from './accountActions.tsx'
 import { AppShell } from './AppShell.tsx'
 import { createPlaybackQueue } from './playbackQueue.ts'
 import { createPlaylistActions } from './playlistActions.tsx'
-import { getAppLocation } from './router.ts'
+import { getAppLocation, replaceTrack } from './router.ts'
 import { RoutePage } from './RoutePage.tsx'
 import { createSession } from './session.ts'
 import { appStore } from './store.ts'
@@ -41,9 +41,16 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
     appStore.reset()
     const session = createSession()
     const player = createPlayer()
-    const playback = createPlaybackQueue(player, renderCurrent)
+    let pendingTrackId: string | undefined
+    let visibleTracks: Track[] = []
+    const playback = createPlaybackQueue(player, renderCurrent, track => {
+        pendingTrackId = undefined
+        const present = visibleTracks.some(item => String(item.id) === String(track.id))
+        replaceTrack(router, present ? String(track.id) : undefined)
+    })
     const artist = artistFeature.createController()
     const playlists = createPlaylists()
+    const sharedPlaylist = createSharedPlaylist()
     const albumController = createAlbum()
     const search = createSearch()
     const picker = createSearch(true)
@@ -154,6 +161,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
     }
 
     const updateSearch = (query: string, tab: SearchKind) => {
+        pendingTrackId = undefined
         const params = new URLSearchParams()
         const trimmedQuery = query.trim()
         if (trimmedQuery) params.set('q', trimmedQuery)
@@ -193,6 +201,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
         const catalog = appStore.getState()
         const favoriteState = favorites.getState()
         const library = playlists.getState()
+        const shared = sharedPlaylist.getState()
         const artistState = artist.getState()
         const albumState = albumController.getState()
         const searchState = search.getState()
@@ -207,6 +216,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
             album: album?.tracks ?? [],
             search: searchState.results.tracks,
             playlist: playlist?.tracks ?? [],
+            'shared-playlist': shared.token === id ? (shared.detail?.tracks ?? []) : [],
             favorites: favoriteTracks,
         }
         const routeQueue = routeQueues[route] ?? catalog.tracks
@@ -214,7 +224,31 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
         const roomActive = connectedRoom?.access === 'ready'
         const roomHasAudio = roomActive && roomController?.host && connectedRoom.room?.has_lease
         const catalogAudio = !inRoom && !roomHasAudio
-        const { queue, activeTrack } = playback.sync(routeQueue, catalogAudio && (needsSession || route === 'home'))
+        visibleTracks = route === 'home' ? catalog.tracks : (routeQueues[route] ?? [])
+        const linkedTrack = location.trackId
+            ? visibleTracks.find(track => String(track.id) === location.trackId)
+            : undefined
+        const collectionReady =
+            (route === 'artist' && artistState.id === id && artistState.status === 'ready') ||
+            (route === 'album' && albumState.id === id && albumState.status === 'ready')
+        if (pendingTrackId && pendingTrackId === location.trackId) {
+            if (route === 'album' || route === 'artist') {
+                if (collectionReady && (status === 'ready' || status === 'offline')) {
+                    pendingTrackId = undefined
+                    if (linkedTrack && catalogAudio) {
+                        playback.playFrom(linkedTrack, routeQueue)
+                        return
+                    }
+                }
+            } else if (linkedTrack && catalogAudio) {
+                pendingTrackId = undefined
+                playback.prepare(linkedTrack, routeQueue)
+            }
+        }
+        const { queue, activeTrack } = playback.sync(
+            routeQueue,
+            catalogAudio && (needsSession || route === 'home' || route === 'shared-playlist'),
+        )
         const room = roomActive ? connectedRoom.room : undefined
         const roomTrack = room?.current?.track
         const roomPlayback = connectedRoom?.playback
@@ -255,7 +289,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
         document.title = `${title} — На все 200`
 
         // Сбрасываем локальное состояние страницы при смене ID или новом входе в поиск.
-        const pageKey = route === 'search' ? `search:${searchVisit}` : `${route}:${id}`
+        const pageKey = route === 'search' ? `search:${searchVisit}` : JSON.stringify([route, id])
         render(
             <AppShell
                 layout={{
@@ -277,7 +311,6 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
                 }}
                 sessionStatus={status}
                 needsSession={needsSession}
-                offline={offline}
                 onRetry={retry}
                 importMessage={library.importMessage}
                 importFailed={library.importFailed}
@@ -324,6 +357,12 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
                             error: albumState.error,
                             onRetry: () => void albumController.load(id),
                         }}
+                        sharedPlaylist={{
+                            detail: shared.token === id ? shared.detail : null,
+                            status: shared.token === id ? shared.status : 'loading',
+                            error: shared.error,
+                            onRetry: () => void sharedPlaylist.load(id),
+                        }}
                         playlist={{
                             detail: playlist,
                             status: library.detailId === id ? library.detailStatus : 'loading',
@@ -344,6 +383,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
                             onRetry: search.retry,
                         }}
                         trackList={{
+                            linkedTrackId: linkedTrack?.id,
                             activeTrack,
                             onTrackSelect: track => {
                                 if (catalogAudio) playback.playFrom(track, routeQueue)
@@ -366,6 +406,11 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
     const syncRoute = (force = false) => {
         if (disposed) return
         const { route, id, url, needsSession } = getAppLocation(router)
+        if (route === 'shared-playlist') {
+            if (force || sharedPlaylist.getState().token !== id) void sharedPlaylist.load(id)
+            if (session.getState().status === 'idle') void session.restore()
+            return
+        }
         if (route === 'rooms' || route === 'room-host' || route === 'room-guest') return
         if (route === 'home') {
             if (session.getState().status === 'idle') {
@@ -413,9 +458,10 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
     }
 
     const handleRoute = () => {
+        const { route, url, trackId } = getAppLocation(router)
+        pendingTrackId = trackId
         modals.close()
         artist.cancel()
-        const { route, url } = getAppLocation(router)
         if (route !== 'music-portrait') portrait.reset()
         resetRoomEntry()
         if (url.pathname !== roomEntryTarget) roomEntryTarget = ''
@@ -423,6 +469,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
         else search.cancel()
         picker.cancel()
         if (route !== 'album') albumController.cancel()
+        sharedPlaylist.clear()
         if (route !== 'playlist') playlists.clearDetail()
         if (playlists.getState().notice?.href !== url.pathname) playlists.clearNotice()
         syncRoom()
@@ -462,9 +509,18 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
 
     const unsubscribe = [
         session.subscribe(sessionChanged),
-        ...[favorites, player, artist, appStore, playlists, albumController, search, picker, portrait].map(store =>
-            store.subscribe(renderCurrent),
-        ),
+        ...[
+            favorites,
+            player,
+            artist,
+            appStore,
+            playlists,
+            sharedPlaylist,
+            albumController,
+            search,
+            picker,
+            portrait,
+        ].map(store => store.subscribe(renderCurrent)),
         modals.subscribe(modalChanged),
         subscribeConnection(connectionChanged),
     ]
@@ -477,6 +533,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
         session.destroy()
         artist.destroy()
         playlists.destroy()
+        sharedPlaylist.clear()
         albumController.cancel()
         search.cancel()
         picker.cancel()

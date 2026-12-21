@@ -38,6 +38,7 @@ interface Props {
     catalog: ReturnType<typeof appStore.getState>
     artist: ArtistPageProps['artist']
     album: CollectionRoute<AlbumDetail>
+    sharedPlaylist: CollectionRoute<Playlist>
     playlist: CollectionRoute<Playlist>
     library: ReturnType<ReturnType<typeof createPlaylists>['getState']>
     playlistActions: ReturnType<typeof createPlaylistActions>
@@ -49,6 +50,7 @@ interface Props {
         onRetry: () => void
     }
     trackList: Pick<ArtistPageProps, 'tracksStatus' | 'tracksError' | 'onTracksRetry'> & {
+        linkedTrackId?: Track['id']
         activeTrack?: Track
         onTrackSelect: (track: Track) => void
     }
@@ -65,6 +67,7 @@ export function RoutePage({
     catalog,
     artist,
     album,
+    sharedPlaylist,
     playlist,
     library,
     playlistActions,
@@ -76,21 +79,41 @@ export function RoutePage({
 }: Props) {
     const { route, id, url } = location
     const { user, pending } = session
-    const collectionProps = { activeTrack: trackList.activeTrack, onPlay }
+    const collectionProps = { linkedTrackId: trackList.linkedTrackId, activeTrack: trackList.activeTrack, onPlay }
     const playlistNotice = library.notice?.href === url.pathname ? library.notice.message : ''
 
     switch (route) {
         case 'home':
             return <HomePage {...catalog} {...trackList} />
         case 'artist':
-            return <artistFeature.Page artist={artist} artistId={id} {...trackList} offline={offline} />
+            return (
+                <artistFeature.Page
+                    artist={artist}
+                    artistId={id}
+                    trackId={location.trackId}
+                    {...trackList}
+                    offline={offline}
+                />
+            )
         case 'album':
             return (
                 <AlbumPage
+                    trackId={location.trackId}
                     album={album.detail}
                     status={album.status}
                     error={album.error}
                     onRetry={album.onRetry}
+                    {...collectionProps}
+                />
+            )
+        case 'shared-playlist':
+            return (
+                <PlaylistPage
+                    playlist={sharedPlaylist.detail}
+                    publicPath={url.pathname}
+                    status={sharedPlaylist.status}
+                    error={sharedPlaylist.error}
+                    onRetry={sharedPlaylist.onRetry}
                     {...collectionProps}
                 />
             )
@@ -103,10 +126,7 @@ export function RoutePage({
                     notice={playlistNotice}
                     loginHref={user ? undefined : `/login?next=${encodeURIComponent(url.pathname)}`}
                     onRetry={playlist.onRetry}
-                    onAdd={playlistActions.addTracks}
-                    onEdit={playlistActions.edit}
-                    onDelete={playlistActions.remove}
-                    onRemoveTrack={playlistActions.removeTrack}
+                    actions={playlistActions}
                     {...collectionProps}
                 />
             )

@@ -23,6 +23,7 @@ interface DOMProps {
     onLostPointerCapture?: (event: PointerEvent) => void
     onChange?: (event: Event) => void
     onInput?: (event: Event) => void
+    onFocus?: (event: FocusEvent) => void
     onBlur?: (event: FocusEvent) => void
     onFocusIn?: (event: FocusEvent) => void
     onFocusOut?: (event: FocusEvent) => void
@@ -33,6 +34,7 @@ interface DOMProps {
 }
 interface InputProps extends DOMProps {
     step?: string | number
+    readOnly?: boolean
     autoFocus?: boolean
     accept?: string
     name?: string

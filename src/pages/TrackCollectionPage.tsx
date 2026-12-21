@@ -1,4 +1,4 @@
-import { createElement, useState } from '@navse200/my-react'
+import { createElement, useState, type Child } from '@navse200/my-react'
 import { CatalogCover } from '../components/music/CatalogCover.tsx'
 import { CatalogEmpty } from '../components/music/CatalogEmpty.tsx'
 import { SharePublicLink } from '../components/music/SharePublicLink.tsx'
@@ -9,12 +9,14 @@ import { trackCount } from '../features/music/catalog.ts'
 import { errorMessage } from '../shared/lib/forms.ts'
 import type { CatalogStatus, Track, TrackArtist } from '../types/domain.ts'
 import play from '../assets/artist/figma/listen-play.svg'
-import shuffle from '../assets/catalog/shuffle.png'
+import shuffle from '../assets/generated/catalog/shuffle.webp'
 import './CatalogPages.scss'
 
 interface Props {
     title: string
     kind: 'playlist' | 'favorites' | 'album'
+    albumId?: Track['id']
+    linkedTrackId?: Track['id']
     sharePath?: string
     cover?: string | null
     description?: string
@@ -28,6 +30,7 @@ interface Props {
     guest?: boolean
     onPlay: (track: Track, tracks: Track[]) => void
     onRetry?: () => void
+    shareControls?: Child
     onAdd?: () => void
     onEdit?: () => void
     onDelete?: () => void
@@ -37,6 +40,8 @@ interface Props {
 export function TrackCollectionPage({
     title,
     kind,
+    albumId,
+    linkedTrackId,
     sharePath,
     cover,
     description,
@@ -50,6 +55,7 @@ export function TrackCollectionPage({
     guest,
     onPlay,
     onRetry,
+    shareControls,
     onAdd,
     onEdit,
     onDelete,
@@ -96,12 +102,13 @@ export function TrackCollectionPage({
                     )}
                     {description && <p className="track-collection__description">{description}</p>}
                     <div className="track-collection__actions">
-                        {sharePath && <SharePublicLink key={sharePath} path={sharePath} />}
+                        {sharePath && <SharePublicLink key={sharePath} path={sharePath} title="Поделиться альбомом" />}
                         {tracks.length > 0 && (
                             <button className="catalog-button" type="button" onClick={() => onPlay(tracks[0], tracks)}>
                                 <img className="track-collection__play" src={play} alt="" /> Слушать
                             </button>
                         )}
+                        {shareControls}
                         {onAdd && (
                             <button className="catalog-button" type="button" onClick={onAdd}>
                                 {tracks.length ? 'Добавить трек' : 'Добавить треки'}
@@ -146,6 +153,8 @@ export function TrackCollectionPage({
                 {status !== 'ready' || tracks.length ? (
                     <div className={`track-collection__list${columns ? ' track-collection__list--wide' : ''}`}>
                         <TrackList
+                            albumId={albumId}
+                            linkedTrackId={linkedTrackId}
                             tracks={tracks}
                             activeTrack={activeTrack}
                             onTrackSelect={track => onPlay(track, tracks)}
@@ -173,6 +182,8 @@ export function TrackCollectionPage({
                             {guest ? 'Войти' : 'Найти музыку'}
                         </a>
                     </CatalogEmpty>
+                ) : kind === 'playlist' && !onAdd ? (
+                    <CatalogEmpty title="В плейлисте пока нет треков" />
                 ) : kind === 'playlist' ? (
                     <CatalogEmpty
                         title="В плейлисте пока нет треков"

@@ -34,6 +34,8 @@ export interface ArtistPageProps {
     tracksError?: string
     onTracksRetry?: () => void
     artistId: string
+    linkedTrackId?: string | number
+    trackId?: string
     activeTrack?: { id: string | number }
     onTrackSelect: (track: ArtistTrack) => void
 }

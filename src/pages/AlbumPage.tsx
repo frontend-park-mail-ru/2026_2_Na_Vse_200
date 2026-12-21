@@ -7,6 +7,8 @@ import type { CatalogStatus, Track } from '../types/domain.ts'
 import { TrackCollectionPage } from './TrackCollectionPage.tsx'
 
 interface Props {
+    linkedTrackId?: Track['id']
+    trackId?: string
     album: AlbumDetail | null
     status: CatalogStatus
     error: string
@@ -15,12 +17,15 @@ interface Props {
     onRetry: () => void
 }
 
-export function AlbumPage({ album, status, error, activeTrack, onPlay, onRetry }: Props) {
+export function AlbumPage({ trackId, linkedTrackId, album, status, error, activeTrack, onPlay, onRetry }: Props) {
     if (album) {
         return (
             <TrackCollectionPage
                 title={album.title ?? 'Альбом'}
                 kind="album"
+                albumId={album.id}
+                linkedTrackId={linkedTrackId}
+                notice={trackId && linkedTrackId == null ? 'Трек из ссылки недоступен.' : undefined}
                 sharePath={albumHref(album.id)}
                 tracks={album.tracks}
                 cover={album.cover_url}

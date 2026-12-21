@@ -51,6 +51,7 @@ export interface HomePageProps {
     tracks?: Track[]
     artists?: CollectionItem[]
     albums?: CollectionItem[]
+    linkedTrackId?: Track['id']
     activeTrack?: Track
     onTrackSelect?: (track: Track) => void
     tracksStatus?: CatalogStatus

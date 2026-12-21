@@ -143,23 +143,7 @@ input:focus-visible {
     font-weight: 700;
     text-decoration: none;
 }
-.offline-banner {
-    padding: 10px 20px;
-    background: var(--color-retry-surface);
-    color: var(--color-white);
-    font-size: 14px;
-    text-align: center;
-}
 
-.offline-banner__retry {
-    margin-left: 12px;
-    border: 1px solid currentColor;
-    border-radius: 6px;
-    padding: 4px 8px;
-    color: inherit;
-    background: transparent;
-    cursor: pointer;
-}
 
 .offline-auth {
     min-width: 0;

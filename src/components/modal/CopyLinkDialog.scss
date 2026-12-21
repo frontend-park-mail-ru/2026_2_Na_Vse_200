@@ -1,0 +1,46 @@
+.copy-link-dialog {
+    width: min(520px, calc(100% - 24px));
+}
+
+.copy-link-dialog__body {
+    display: grid;
+    justify-items: start;
+    align-content: start;
+    gap: 14px;
+    min-width: 0;
+}
+
+.copy-link-dialog__body p {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.copy-link-dialog__field {
+    display: grid;
+    width: 100%;
+    gap: 6px;
+}
+
+.copy-link-dialog__field input {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 12px;
+    border: 1px solid var(--color-border-panel);
+    border-radius: 10px;
+    background: var(--color-background);
+    color: var(--color-text);
+    font-size: 1rem;
+}
+
+.copy-link-dialog__button {
+    min-width: min(100%, 220px);
+}
+
+.copy-link-dialog__status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
