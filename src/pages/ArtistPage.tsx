@@ -19,6 +19,7 @@ export function ArtistPage({
     linkedTrackId,
     trackId,
     activeTrack,
+    trackActions,
     onTrackSelect,
     tracksStatus,
     tracksError,
@@ -97,6 +98,7 @@ export function ArtistPage({
                         tracks={tracks}
                         linkedTrackId={linkedTrackId}
                         activeTrack={activeTrack}
+                        trackActions={trackActions}
                         onTrackSelect={onTrackSelect}
                     />
                     {artist.tracks.length > trackPreviewSize && (

@@ -32,6 +32,8 @@ interface PlaylistNotice {
 
 interface State {
     items: PlaylistCard[]
+    membership: { trackId: EntityId; ids: string[] } | null
+    membershipError: string
     status: CatalogStatus
     error: string
     detail: Playlist | null
@@ -45,6 +47,8 @@ interface State {
 
 const initial = (): State => ({
     items: [],
+    membership: null,
+    membershipError: '',
     status: 'idle',
     error: '',
     detail: null,
@@ -114,6 +118,8 @@ function detailsForm(details: PlaylistDetails) {
 }
 
 const playlistPath = (id: string) => '/playlists/' + encodeURIComponent(id)
+const hasTrack = (playlist: Playlist, trackId: EntityId) =>
+    playlist.tracks.some(track => String(track.id) === String(trackId))
 const combinedSignal = (signal: AbortSignal) => AbortSignal.any([signal, AbortSignal.timeout(15000)])
 
 export class PlaylistAccessError extends Error {
@@ -176,6 +182,7 @@ export function createPlaylists() {
     let owner: string | null = null
     let session = new AbortController()
     let listRequest: AbortController | undefined
+    let membershipRequest: AbortController | undefined
     let detailRequest: AbortController | undefined
     let importRequest: Promise<void> | undefined
     let listRevision = 0
@@ -190,12 +197,29 @@ export function createPlaylists() {
                 : [playlist, ...state.items]
             const active = state.detailId === playlist.id || state.detail?.id === playlist.id
             if (active) detailRequest?.abort()
+            let membership = state.membership
+            if (membership) {
+                const ids = membership.ids.filter(id => id !== playlist.id)
+                if (hasTrack(playlist, membership.trackId)) ids.push(playlist.id)
+                membership = { ...membership, ids }
+            }
             return {
                 items,
+                membership,
                 ...(active ? { detail: playlist, detailStatus: 'ready' as const, detailError: '' } : {}),
                 ...(notice ? { notice } : {}),
             }
         })
+    }
+
+    const fetchPlaylist = async (id: string, signal: AbortSignal) => {
+        const { response, body } = await requestJson(playlistPath(id), {
+            cache: 'no-store',
+            signal: combinedSignal(AbortSignal.any([session.signal, signal])),
+        })
+        if (response.status === 404) return null
+        if (!response.ok) throw new Error(readApiError(body).message || 'Не удалось загрузить плейлист.')
+        return parsePlaylist(body)
     }
 
     const loadDetail = async (id: string) => {
@@ -205,23 +229,14 @@ export function createPlaylists() {
         detailRequest = request
         store.setState({ detailId: id, detail: null, detailStatus: 'loading', detailError: '' })
         try {
-            const { response, body } = await requestJson(playlistPath(id), {
-                cache: 'no-store',
-                signal: combinedSignal(AbortSignal.any([session.signal, request.signal])),
-            })
-            if (request.signal.aborted) return
-            if (response.status === 404) {
-                store.setState({ detailStatus: 'ready' })
-                return
-            }
-            if (!response.ok) throw new Error(readApiError(body).message || 'Не удалось загрузить плейлист.')
-            store.setState({ detail: parsePlaylist(body), detailStatus: 'ready' })
+            const detail = await fetchPlaylist(id, request.signal)
+            if (!request.signal.aborted) store.setState({ detail, detailStatus: 'ready' })
         } catch (error) {
             if (!request.signal.aborted) store.setState({ detailStatus: 'error', detailError: errorMessage(error) })
         }
     }
 
-    const loadList = async () => {
+    const loadList = async (): Promise<PlaylistCard[] | undefined> => {
         if (!owner) return
         listRequest?.abort()
         const request = new AbortController()
@@ -230,6 +245,7 @@ export function createPlaylists() {
         store.setState({ status: 'loading', error: '' })
         try {
             const { response, body } = await requestJson('/playlists', {
+                cache: 'no-store',
                 signal: combinedSignal(AbortSignal.any([session.signal, request.signal])),
             })
             if (request.signal.aborted) return
@@ -237,12 +253,37 @@ export function createPlaylists() {
             if (!isRecord(body) || !Array.isArray(body.playlists))
                 throw new Error('Сервер вернул неверный список плейлистов.')
             if (revision !== listRevision) {
-                void loadList()
-                return
+                return loadList()
             }
-            store.setState({ items: body.playlists.map(parseCard), status: 'ready' })
+            const items = body.playlists.map(parseCard)
+            store.setState({ items, status: 'ready' })
+            return items
         } catch (error) {
             if (!request.signal.aborted) store.setState({ status: 'error', error: errorMessage(error) })
+        }
+    }
+
+    const loadForTrack = async (trackId: EntityId) => {
+        membershipRequest?.abort()
+        const request = new AbortController()
+        membershipRequest = request
+        store.setState({ membership: null, membershipError: '' })
+        const items = await loadList()
+        if (!items || request.signal.aborted) return
+
+        try {
+            const ids: string[] = []
+            await Promise.all(
+                items.map(async item => {
+                    if (!item.trackCount) return
+                    const playlist = await fetchPlaylist(item.id, request.signal)
+                    if (!playlist) throw new Error('Плейлист недоступен. Обновите список.')
+                    if (hasTrack(playlist, trackId)) ids.push(item.id)
+                }),
+            )
+            if (!request.signal.aborted) store.setState({ membership: { trackId, ids } })
+        } catch (error) {
+            if (!request.signal.aborted) store.setState({ membershipError: errorMessage(error) })
         }
     }
 
@@ -322,6 +363,7 @@ export function createPlaylists() {
         const next = userId === null ? null : String(userId)
         if (owner === next) return
         session.abort()
+        membershipRequest?.abort()
         listRequest?.abort()
         detailRequest?.abort()
         importRequest = undefined
@@ -430,6 +472,7 @@ export function createPlaylists() {
         loadDetail,
         changeShare,
         loadList,
+        loadForTrack,
         refresh() {
             void loadList()
             startImport()
@@ -464,6 +507,7 @@ export function createPlaylists() {
         },
         destroy() {
             session.abort()
+            membershipRequest?.abort()
             listRequest?.abort()
             detailRequest?.abort()
         },

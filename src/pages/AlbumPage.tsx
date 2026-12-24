@@ -3,10 +3,11 @@ import { createElement } from '@navse200/my-react'
 import { CatalogEmpty } from '../components/music/CatalogEmpty.tsx'
 import { albumHref } from '../features/music/catalog.ts'
 import type { AlbumDetail } from '../features/music/api.ts'
-import type { CatalogStatus, Track } from '../types/domain.ts'
+import type { CatalogStatus, Track, TrackActions } from '../types/domain.ts'
 import { TrackCollectionPage } from './TrackCollectionPage.tsx'
 
 interface Props {
+    trackActions: TrackActions
     linkedTrackId?: Track['id']
     trackId?: string
     album: AlbumDetail | null
@@ -17,7 +18,17 @@ interface Props {
     onRetry: () => void
 }
 
-export function AlbumPage({ trackId, linkedTrackId, album, status, error, activeTrack, onPlay, onRetry }: Props) {
+export function AlbumPage({
+    trackId,
+    linkedTrackId,
+    album,
+    status,
+    error,
+    activeTrack,
+    trackActions,
+    onPlay,
+    onRetry,
+}: Props) {
     if (album) {
         return (
             <TrackCollectionPage
@@ -31,6 +42,7 @@ export function AlbumPage({ trackId, linkedTrackId, album, status, error, active
                 cover={album.cover_url}
                 artists={album.artists}
                 activeTrack={activeTrack}
+                trackActions={trackActions}
                 onPlay={onPlay}
             />
         )

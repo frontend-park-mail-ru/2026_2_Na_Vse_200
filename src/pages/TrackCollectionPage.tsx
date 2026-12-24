@@ -7,12 +7,13 @@ import { ArtistLinks } from '../components/artist/ArtistLinks.tsx'
 import { Icon } from '../components/ui/Icon.tsx'
 import { trackCount } from '../features/music/catalog.ts'
 import { errorMessage } from '../shared/lib/forms.ts'
-import type { CatalogStatus, Track, TrackArtist } from '../types/domain.ts'
+import type { CatalogStatus, Track, TrackActions, TrackArtist } from '../types/domain.ts'
 import play from '../assets/artist/figma/listen-play.svg'
 import shuffle from '../assets/generated/catalog/shuffle.webp'
 import './CatalogPages.scss'
 
 interface Props {
+    trackActions: TrackActions
     title: string
     kind: 'playlist' | 'favorites' | 'album'
     albumId?: Track['id']
@@ -52,6 +53,7 @@ export function TrackCollectionPage({
     error,
     notice,
     activeTrack,
+    trackActions,
     guest,
     onPlay,
     onRetry,
@@ -157,6 +159,7 @@ export function TrackCollectionPage({
                             linkedTrackId={linkedTrackId}
                             tracks={tracks}
                             activeTrack={activeTrack}
+                            trackActions={trackActions}
                             onTrackSelect={track => onPlay(track, tracks)}
                             status={status}
                             error={error}

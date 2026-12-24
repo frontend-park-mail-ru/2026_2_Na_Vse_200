@@ -6,10 +6,11 @@ import { Icon } from '../ui/Icon.tsx'
 import { ArtistCover } from '../artist/ArtistCover.tsx'
 import { getArtistName, getTrackCover } from '../../features/music/presentation.ts'
 import { favorites } from '../../features/music/favorites.ts'
-import type { CatalogStatus, Track } from '../../types/domain.ts'
+import type { CatalogStatus, Track, TrackActions } from '../../types/domain.ts'
 import './TrackList.scss'
 
 interface Props<T extends Track> {
+    trackActions: TrackActions
     albumId?: Track['id']
     artistId?: Track['id']
     linkedTrackId?: Track['id']
@@ -112,7 +113,21 @@ export function TrackLikeButton({ track }: { track: Track }) {
     )
 }
 
+function positionMenu(element: Element | null) {
+    if (!(element instanceof HTMLElement)) return
+    const container = element.closest('.app-shell__content')
+    if (!container || !element.parentElement) return
+    const bounds = container.getBoundingClientRect()
+    const row = element.parentElement.getBoundingClientRect()
+    const above = row.top - bounds.top
+    const below = bounds.bottom - row.bottom
+    const openUp = below < element.offsetHeight + 4 && above > below
+    element.classList.toggle('track-list__menu--above', openUp)
+    element.style.maxHeight = `${Math.max(90, (openUp ? above : below) - 4)}px`
+}
+
 export function TrackList<T extends Track>({
+    trackActions,
     albumId,
     artistId,
     linkedTrackId,
@@ -127,8 +142,28 @@ export function TrackList<T extends Track>({
     label = 'Популярные треки',
     onRemove,
 }: Props<T>) {
-    const guest = !favorites.hasOwner()
     const [menuTrack, setMenuTrack] = useState<Track['id'] | null>(null)
+    const [menu] = useState({
+        element: null as Element | null,
+        closeOutside(event: MouseEvent) {
+            if (!(event.target instanceof Element) || menu.element?.contains(event.target)) return
+            if (menu.element?.parentElement?.contains(event.target.closest('.track-list__more'))) return
+            setMenuTrack(null)
+        },
+        attach(element: Element | null) {
+            menu.element = element
+            if (element) {
+                positionMenu(element)
+                document.addEventListener('click', menu.closeOutside, true)
+            } else {
+                document.removeEventListener('click', menu.closeOutside, true)
+            }
+        },
+    })
+    const runAction = (action: ((track: T) => void) | undefined, track: T) => {
+        setMenuTrack(null)
+        action?.(track)
+    }
     if (status === 'loading') return <LoadingSkeleton label="Загружаем треки" />
     if (status === 'error')
         return (
@@ -152,8 +187,6 @@ export function TrackList<T extends Track>({
                 const linked = linkedTrackId === track.id
                 const highlighted = linkedTrackId == null ? activeTrack?.id === track.id : linked
                 const sharePath = menuTrack === track.id ? trackHref(track, albumId, artistId) : undefined
-                const liked = favorites.isLiked(track.id)
-                const canToggle = favorites.canToggle(track.id)
                 return (
                     <li
                         ref={linked ? revealTrack : undefined}
@@ -177,15 +210,19 @@ export function TrackList<T extends Track>({
                             <Icon name="more" size={22} />
                         </button>
                         {menuTrack === track.id && (
-                            <div className="track-list__menu">
+                            <div className="track-list__menu" ref={menu.attach}>
                                 <button
                                     type="button"
-                                    onClick={() => {
-                                        onTrackSelect(track)
-                                        setMenuTrack(null)
-                                    }}
+                                    disabled={!trackActions.addToQueue}
+                                    onClick={() => runAction(trackActions.addToQueue, track)}
                                 >
-                                    Слушать
+                                    <Icon name="queueAdd" /> Добавить в очередь
+                                </button>
+                                <button type="button" onClick={() => runAction(trackActions.addToPlaylist, track)}>
+                                    <Icon name="playlistAdd" /> Добавить в плейлист
+                                </button>
+                                <button type="button" onClick={() => runAction(onTrackSelect, track)}>
+                                    <Icon name="play" /> Слушать
                                 </button>
                                 {sharePath ? (
                                     <SharePublicLink key={sharePath} path={sharePath} copyDirectly />
@@ -194,31 +231,9 @@ export function TrackList<T extends Track>({
                                         Поделиться
                                     </button>
                                 )}
-                                {guest ? (
-                                    <a href="/login?next=/favorites" data-link onClick={() => setMenuTrack(null)}>
-                                        Войти, чтобы добавить в избранное
-                                    </a>
-                                ) : (
-                                    <button
-                                        type="button"
-                                        disabled={!canToggle}
-                                        onClick={() => {
-                                            void favorites.toggle(track)
-                                            setMenuTrack(null)
-                                        }}
-                                    >
-                                        {liked ? 'Убрать из избранного' : 'Добавить в избранное'}
-                                    </button>
-                                )}
                                 {onRemove && (
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            onRemove(track)
-                                            setMenuTrack(null)
-                                        }}
-                                    >
-                                        Убрать из плейлиста
+                                    <button type="button" onClick={() => runAction(onRemove, track)}>
+                                        <Icon name="trash" /> Убрать из плейлиста
                                     </button>
                                 )}
                             </div>

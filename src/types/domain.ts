@@ -47,7 +47,12 @@ export interface FormState {
     message: string
     pending: boolean
 }
+export interface TrackActions {
+    addToQueue?: (track: Track) => void
+    addToPlaylist: (track: Track) => void
+}
 export interface HomePageProps {
+    trackActions: TrackActions
     tracks?: Track[]
     artists?: CollectionItem[]
     albums?: CollectionItem[]

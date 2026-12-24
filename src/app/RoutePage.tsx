@@ -49,7 +49,7 @@ interface Props {
         onMore: () => void
         onRetry: () => void
     }
-    trackList: Pick<ArtistPageProps, 'tracksStatus' | 'tracksError' | 'onTracksRetry'> & {
+    trackList: Pick<ArtistPageProps, 'tracksStatus' | 'tracksError' | 'onTracksRetry' | 'trackActions'> & {
         linkedTrackId?: Track['id']
         activeTrack?: Track
         onTrackSelect: (track: Track) => void
@@ -79,7 +79,8 @@ export function RoutePage({
 }: Props) {
     const { route, id, url } = location
     const { user, pending } = session
-    const collectionProps = { linkedTrackId: trackList.linkedTrackId, activeTrack: trackList.activeTrack, onPlay }
+    const { linkedTrackId, activeTrack, trackActions } = trackList
+    const collectionProps = { linkedTrackId, activeTrack, trackActions, onPlay }
     const playlistNotice = library.notice?.href === url.pathname ? library.notice.message : ''
 
     switch (route) {

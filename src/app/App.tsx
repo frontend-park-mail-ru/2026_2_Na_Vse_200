@@ -1,5 +1,6 @@
 import { createElement, render } from '@navse200/my-react'
 import { modals } from '../components/modal/manager.ts'
+import { PlayerQueue } from '../components/player/PlayerQueue.tsx'
 import { artistFeature } from '../features/artist/feature.ts'
 import type { SearchKind } from '../features/music/api.ts'
 import { createAlbum, createSearch } from '../features/music/controllers.ts'
@@ -45,8 +46,9 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
     let visibleTracks: Track[] = []
     const playback = createPlaybackQueue(player, renderCurrent, track => {
         pendingTrackId = undefined
-        const present = visibleTracks.some(item => String(item.id) === String(track.id))
+        const present = track && visibleTracks.some(item => String(item.id) === String(track.id))
         replaceTrack(router, present ? String(track.id) : undefined)
+        if (!track && modals.getState().content?.key === 'player-queue') modals.close()
     })
     const artist = artistFeature.createController()
     const playlists = createPlaylists()
@@ -56,6 +58,9 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
     const picker = createSearch(true)
     const portrait = createMusicPortrait()
     const playlistActions = createPlaylistActions(playlists, picker, session, router)
+    const openQueue = (addedTrack?: Track) =>
+        modals.open(<PlayerQueue key="player-queue" playback={playback} addedTrack={addedTrack} />)
+    const addToQueue = (track: Track) => openQueue(playback.addToQueue(track))
     const account = createAccountActions(session, router, () => {
         player.setListeningSession(null, false)
         roomController?.setListeningSession(null, false)
@@ -245,7 +250,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
                 playback.prepare(linkedTrack, routeQueue)
             }
         }
-        const { queue, activeTrack } = playback.sync(
+        const { queue, activeIndex, activeTrack } = playback.sync(
             routeQueue,
             catalogAudio && (needsSession || route === 'home' || route === 'shared-playlist'),
         )
@@ -295,11 +300,13 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
                 layout={{
                     session,
                     player,
-                    tracks: queue,
+                    queueLength: queue.length,
+                    activeIndex,
+                    onQueueOpen: () => openQueue(),
                     route,
                     user,
-                    onTrackSelect: track => {
-                        if (catalogAudio) playback.selectTrack(track)
+                    onTrackSelect: index => {
+                        if (catalogAudio) playback.selectTrack(index)
                     },
                     activeTrack: catalogAudio ? activeTrack : undefined,
                     roomPlayer,
@@ -385,6 +392,10 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
                         trackList={{
                             linkedTrackId: linkedTrack?.id,
                             activeTrack,
+                            trackActions: {
+                                addToQueue: catalogAudio ? addToQueue : undefined,
+                                addToPlaylist: playlistActions.addToPlaylist,
+                            },
                             onTrackSelect: track => {
                                 if (catalogAudio) playback.playFrom(track, routeQueue)
                             },
@@ -433,7 +444,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
         if (status === 'ready' && !user && route === 'profile') {
             appStore.reset()
             artist.reset()
-            playback.clearSelectedTrack()
+            playback.reset()
             router.navigate('/login?next=/profile', { replace: true })
             return
         }

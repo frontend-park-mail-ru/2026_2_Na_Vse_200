@@ -8,14 +8,16 @@ import './PlaylistDialogs.scss'
 
 interface Props {
     playlist?: Playlist
-    onSave: (details: PlaylistDetails) => Promise<unknown>
+    onSave: (details: PlaylistDetails) => Promise<string | void>
+    onAdd?: (id: string) => Promise<void>
 }
 
-export function PlaylistForm({ playlist, onSave }: Props) {
+export function usePlaylistForm({ playlist, onSave, onAdd }: Props) {
     const [cover, setCover] = useState(playlist?.cover ?? '')
     const [coverFile, setCoverFile] = useState<File | undefined>(undefined)
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState('')
+    const [createdId, setCreatedId] = useState('')
 
     const upload = (event: Event) => {
         const input = event.currentTarget as HTMLInputElement
@@ -57,30 +59,37 @@ export function PlaylistForm({ playlist, onSave }: Props) {
         event.preventDefault()
         const data = new FormData(event.currentTarget as HTMLFormElement)
         const name = String(data.get('name') ?? '').trim()
-        if (!name) {
+        if (!name && !createdId) {
             setError('Введите название плейлиста.')
             return
         }
         if (busy) return
+        const dialog = modals.getState().content
         setBusy(true)
         setError('')
+        let id = createdId
         try {
-            await onSave({ name, description: String(data.get('description') ?? '').trim(), cover, coverFile })
-            modals.close()
+            const description = String(data.get('description') ?? '').trim()
+            if (!id) id = (await onSave({ name, description, cover, coverFile })) ?? ''
+            if (id && onAdd && modals.getState().content === dialog) {
+                await onAdd(id)
+                return
+            }
+            if (modals.getState().content === dialog) modals.close()
         } catch (failure) {
+            if (modals.getState().content !== dialog) return
+            if (id) setCreatedId(id)
             setError(errorMessage(failure))
-        } finally {
             setBusy(false)
         }
     }
 
-    return (
-        <Modal
-            className="playlist-dialog playlist-dialog--form"
-            title={playlist ? 'Редактировать плейлист' : 'Новый плейлист'}
-            busy={busy}
-        >
-            <form className="playlist-dialog__form" onSubmit={submit}>
+    const title = createdId ? 'Плейлист создан' : playlist ? 'Редактировать плейлист' : 'Новый плейлист'
+    const submitLabel = playlist ? 'Сохранить' : onAdd ? 'Создать и добавить' : 'Создать'
+
+    const form = (
+        <form className="playlist-dialog__form" onSubmit={submit}>
+            {!createdId && (
                 <div className="playlist-dialog__upload">
                     <CatalogCover className="playlist-dialog__cover" src={cover} />
                     <div>
@@ -98,6 +107,8 @@ export function PlaylistForm({ playlist, onSave }: Props) {
                         <small>JPG или PNG</small>
                     </div>
                 </div>
+            )}
+            {!createdId && (
                 <label className="playlist-dialog__field">
                     Название
                     <input
@@ -108,31 +119,44 @@ export function PlaylistForm({ playlist, onSave }: Props) {
                         required
                     />
                 </label>
+            )}
+            {!createdId && (
                 <label className="playlist-dialog__field">
                     Описание
                     <textarea name="description" placeholder="Добавьте описание" maxLength={500}>
                         {playlist?.description ?? ''}
                     </textarea>
                 </label>
-                {error && (
-                    <p className="playlist-dialog__error" role="alert">
-                        {error}
-                    </p>
-                )}
-                <div className="playlist-dialog__actions">
-                    <button
-                        className="catalog-button catalog-button--coral"
-                        type="button"
-                        onClick={modals.close}
-                        disabled={busy}
-                    >
-                        Отмена
-                    </button>
-                    <button className="catalog-button" type="submit" disabled={busy}>
-                        {playlist ? 'Сохранить' : 'Создать'}
-                    </button>
-                </div>
-            </form>
+            )}
+            {error && (
+                <p className="playlist-dialog__error" role="alert">
+                    {createdId && 'Не удалось добавить трек. '}
+                    {error}
+                </p>
+            )}
+            <div className="playlist-dialog__actions">
+                <button
+                    className="catalog-button catalog-button--coral"
+                    type="button"
+                    onClick={modals.close}
+                    disabled={busy}
+                >
+                    Отмена
+                </button>
+                <button className="catalog-button" type="submit" disabled={busy}>
+                    {createdId ? 'Добавить трек' : submitLabel}
+                </button>
+            </div>
+        </form>
+    )
+    return { title, busy, form }
+}
+
+export function PlaylistForm(props: Props) {
+    const { title, busy, form } = usePlaylistForm(props)
+    return (
+        <Modal className="playlist-dialog playlist-dialog--form" title={title} busy={busy}>
+            {form}
         </Modal>
     )
 }

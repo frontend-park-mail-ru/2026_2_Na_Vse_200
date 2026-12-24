@@ -4,7 +4,14 @@ import type { ModalProps } from './Modal.types.ts'
 import './Modal.scss'
 import logoutClose from '../../assets/modal/logout-close.svg'
 
-export const Modal = ({ title, busy = false, confirmation = false, className = '', children }: ModalProps) => {
+export const Modal = ({
+    title,
+    busy = false,
+    confirmation = false,
+    dismissOnBackdrop,
+    className = '',
+    children,
+}: ModalProps) => {
     const close = () => {
         if (!busy) modals.close()
     }
@@ -15,6 +22,17 @@ export const Modal = ({ title, busy = false, confirmation = false, className = '
     const closed = (event: Event) => {
         if ((event.currentTarget as HTMLDialogElement).isConnected) modals.close()
     }
+    const dismiss = (event: MouseEvent) => {
+        if (event.target !== event.currentTarget) return
+        const bounds = (event.currentTarget as HTMLDialogElement).getBoundingClientRect()
+        if (
+            event.clientX < bounds.left ||
+            event.clientX > bounds.right ||
+            event.clientY < bounds.top ||
+            event.clientY > bounds.bottom
+        )
+            close()
+    }
 
     return (
         <dialog
@@ -23,6 +41,7 @@ export const Modal = ({ title, busy = false, confirmation = false, className = '
             ref={modals.attach}
             onCancel={cancel}
             onClose={closed}
+            onClick={dismissOnBackdrop ? dismiss : undefined}
         >
             <header className="modal__header">
                 <h2 id="modal-title">{title}</h2>

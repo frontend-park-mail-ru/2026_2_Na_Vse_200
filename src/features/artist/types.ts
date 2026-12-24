@@ -1,4 +1,4 @@
-import type { TrackArtist, CatalogStatus } from '../../types/domain.ts'
+import type { TrackArtist, CatalogStatus, TrackActions } from '../../types/domain.ts'
 
 export interface ArtistTrack {
     id: string
@@ -28,6 +28,7 @@ export interface Artist {
 }
 
 export interface ArtistPageProps {
+    trackActions: TrackActions
     offline?: boolean
     artist?: Artist
     tracksStatus?: CatalogStatus

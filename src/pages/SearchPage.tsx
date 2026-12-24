@@ -8,7 +8,7 @@ import { albumHref } from '../features/music/catalog.ts'
 import { getArtistName } from '../features/music/presentation.ts'
 import { artistHref } from '../features/artist/route.ts'
 import type { SearchResults } from '../features/music/api.ts'
-import type { CatalogStatus, Track } from '../types/domain.ts'
+import type { CatalogStatus, Track, TrackActions } from '../types/domain.ts'
 import './CatalogPages.scss'
 
 const tabs = [
@@ -21,6 +21,7 @@ type Tab = (typeof tabs)[number]['id']
 const trackPreviewSize = 6
 
 interface Props {
+    trackActions: TrackActions
     results: SearchResults
     loadingMore: boolean
     onMore: () => void
@@ -44,6 +45,7 @@ export function SearchPage({
     onRetry,
     linkedTrackId,
     activeTrack,
+    trackActions,
     onPlay,
     initialQuery,
     initialTab,
@@ -92,6 +94,7 @@ export function SearchPage({
             {query.trim() && status !== 'ready' && (
                 <TrackList
                     tracks={[]}
+                    trackActions={trackActions}
                     status={status === 'idle' ? 'loading' : status}
                     error={error}
                     onRetry={onRetry}
@@ -134,6 +137,7 @@ export function SearchPage({
                                 tracks={tracks}
                                 linkedTrackId={linkedTrackId}
                                 activeTrack={activeTrack}
+                                trackActions={trackActions}
                                 onTrackSelect={track => onPlay(track, results.tracks)}
                                 columns={tab === 'all'}
                                 label="Треки"

@@ -1,4 +1,4 @@
-import { createElement, useState } from '@navse200/my-react'
+import { createElement } from '@navse200/my-react'
 import { Sidebar } from '../sidebar/Sidebar.tsx'
 import { Player } from '../player/Player.tsx'
 import { UserAvatar } from '../profile/UserAvatar.tsx'
@@ -9,7 +9,9 @@ export function AppLayout({
     route,
     user,
     onTrackSelect,
-    tracks,
+    queueLength,
+    activeIndex,
+    onQueueOpen,
     activeTrack,
     roomPlayer,
     sessionError,
@@ -22,7 +24,6 @@ export function AppLayout({
 }: AppLayoutProps) {
     const inRoom = route.startsWith('room-')
     const showPlayer = Boolean(roomPlayer || (!inRoom && activeTrack))
-    const [queueOpen, setQueueOpen] = useState(false)
     if (route === 'signup' || route === 'login' || route === 'not-found') {
         return (
             <main className="application__content" id="main-content" tabIndex={-1}>
@@ -33,13 +34,6 @@ export function AppLayout({
     return (
         <div
             className={showPlayer ? 'app-shell application__layout' : 'app-shell application__layout app-shell--guest'}
-            onClick={event => {
-                if (!(event.target as Element | null)?.closest('.player__queue-panel, .player__queue-button'))
-                    setQueueOpen(false)
-            }}
-            onKeyDown={event => {
-                if (event.key === 'Escape') setQueueOpen(false)
-            }}
         >
             <button
                 className="app-shell__skip-link"
@@ -114,11 +108,10 @@ export function AppLayout({
                     className="app-shell__player"
                     track={roomPlayer ? roomPlayer.track : activeTrack}
                     room={roomPlayer?.options}
-                    tracks={tracks}
+                    queueLength={queueLength}
+                    activeIndex={activeIndex}
                     onTrackSelect={onTrackSelect}
-                    queueOpen={queueOpen}
-                    onQueueToggle={() => setQueueOpen(!queueOpen)}
-                    onQueueClose={() => setQueueOpen(false)}
+                    onQueueOpen={onQueueOpen}
                 />
             )}
         </div>

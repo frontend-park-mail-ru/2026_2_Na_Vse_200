@@ -10,10 +10,12 @@ export interface AppLayoutProps {
     user: User | null
     player: AudioPlayer
     route: string
-    tracks: Track[]
+    queueLength: number
+    activeIndex: number
     activeTrack?: Track
     roomPlayer?: { track?: Track; options: RoomPlayerOptions }
-    onTrackSelect: (track: Track) => void
+    onTrackSelect: (index: number) => void
+    onQueueOpen: () => void
     sessionError: string
     playlists: PlaylistCard[]
     favoriteCount: number
