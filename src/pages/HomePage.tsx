@@ -83,6 +83,7 @@ export const HomePage = ({
     albums = [],
     linkedTrackId,
     activeTrack,
+    trackActions,
     onTrackSelect = () => {},
     tracksStatus = 'ready',
     tracksError = '',
@@ -118,6 +119,7 @@ export const HomePage = ({
                     tracks={tracks.slice(0, Math.max(6, tracks.findIndex(track => track.id === linkedTrackId) + 1))}
                     linkedTrackId={linkedTrackId}
                     activeTrack={activeTrack}
+                    trackActions={trackActions}
                     onTrackSelect={onTrackSelect}
                     status={tracksStatus}
                     error={tracksError}

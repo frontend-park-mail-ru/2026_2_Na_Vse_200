@@ -1,6 +1,7 @@
 import { createElement, useState } from '@navse200/my-react'
 import { CopyLinkDialog } from '../modal/CopyLinkDialog.tsx'
 import { modals } from '../modal/manager.ts'
+import { Icon } from '../ui/Icon.tsx'
 import './SharePublicLink.scss'
 
 export function SharePublicLink({
@@ -37,6 +38,7 @@ export function SharePublicLink({
                 aria-label={label}
                 onClick={share}
             >
+                {copyDirectly && status !== 'copied' && <Icon name="share" />}
                 {copyDirectly && status === 'copied' && (
                     <svg
                         className="share-link__icon"

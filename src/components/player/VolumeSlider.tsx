@@ -22,7 +22,7 @@ export function VolumeSlider({ volume, onChange, disabled, className = '' }: Pro
             disabled={disabled}
             onInput={event => onChange(Number((event.currentTarget as HTMLInputElement).value) / 100)}
             style={{
-                backgroundImage: `linear-gradient(to right, var(--color-slider-fill) ${percent}%, var(--color-white) ${percent}%)`,
+                backgroundImage: `linear-gradient(to right, var(--color-accent-strong) ${percent}%, var(--color-white) ${percent}%)`,
             }}
         />
     )

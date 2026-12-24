@@ -153,6 +153,75 @@
     margin-right: auto;
 }
 
+.playlist-dialog--choose {
+    width: min(460px, calc(100% - 24px));
+    padding: 24px;
+    overflow-wrap: anywhere;
+
+    .modal__header {
+        margin-bottom: 12px;
+    }
+
+    .modal__header h2 {
+        font-size: 24px;
+    }
+
+    .track-list__details {
+        margin-bottom: 16px;
+        padding: 12px;
+        border-radius: 12px;
+        background: var(--color-panel);
+        grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    .track-list__meta strong {
+        font: 600 15px var(--font-body);
+    }
+
+    .track-list__meta small {
+        color: var(--color-text);
+        font-size: 13px;
+    }
+
+    .playlist-dialog__actions {
+        margin-top: 16px;
+        justify-content: center;
+        text-align: center;
+
+        p {
+            margin: 0;
+            width: 100%;
+        }
+    }
+}
+
+.playlist-picker--library {
+    max-height: min(320px, 42dvh);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-track-active-border) transparent;
+
+    .playlist-picker__row {
+        padding-inline: 0 6px;
+    }
+
+    .catalog-button {
+        min-height: 36px;
+        width: clamp(110px, 30vw, 134px);
+        padding-inline: 12px;
+        font-size: 14px;
+
+        &[aria-pressed='true'] {
+            background: var(--color-home-play);
+            color: var(--color-home-play-text);
+        }
+
+        &[aria-busy='true'] {
+            cursor: wait;
+        }
+    }
+}
+
 .playlist-picker__results {
     height: min(310px, 36dvh);
     margin-top: 16px;
@@ -259,6 +328,7 @@
 }
 
 .playlist-share__toast {
+    overflow-wrap: anywhere;
     position: fixed;
     z-index: 20;
     inset: 20px auto auto 50%;

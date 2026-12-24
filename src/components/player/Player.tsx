@@ -7,7 +7,6 @@ import type { Track } from '../../types/domain.ts'
 import previousIcon from '../../assets/artist/figma/previous.svg'
 import nextIcon from '../../assets/artist/figma/next.svg'
 import pauseIcon from '../../assets/artist/figma/pause.svg'
-import dislikeIcon from '../../assets/artist/figma/dislike.svg'
 import volumeIcon from '../../assets/artist/figma/volume-exact.svg'
 import { VolumeSlider } from './VolumeSlider.tsx'
 import './Player.scss'
@@ -17,12 +16,11 @@ import { API_ORIGIN } from '../../config.ts'
 interface Props {
     player?: AudioPlayer
     className?: string
-    queueOpen?: boolean
-    onQueueToggle?: () => void
-    onQueueClose?: () => void
+    onQueueOpen: () => void
     track?: Track
-    tracks?: Track[]
-    onTrackSelect?: (track: Track) => void
+    queueLength: number
+    activeIndex: number
+    onTrackSelect: (index: number) => void
     room?: RoomPlayerOptions
 }
 
@@ -96,11 +94,10 @@ export function Player({
     player,
     className = '',
     track,
-    tracks = [],
-    onTrackSelect = () => {},
-    queueOpen = false,
-    onQueueToggle,
-    onQueueClose,
+    queueLength,
+    activeIndex,
+    onTrackSelect,
+    onQueueOpen,
     room,
 }: Props) {
     const playback = player?.getState() ?? {
@@ -116,29 +113,18 @@ export function Player({
     const { playing: isPlaying, muted, currentTime, duration, volume } = room?.playback ?? playback
     const showControls = !room || Boolean(room.controls)
     const [failedCover, setFailedCover] = useState('')
-    const [dislikedTracks, setDislikedTracks] = useState<Record<string, boolean>>({})
     const rawCover = getTrackCover(track)
     const cover = rawCover.startsWith('/') ? API_ORIGIN.replace(/\/$/, '') + rawCover : rawCover
     const guest = !favorites.hasOwner()
     const isLiked = track ? favorites.isLiked(track.id) : false
-    const isDisliked = track ? !isLiked && Boolean(dislikedTracks[track.id]) : false
 
     const selectAdjacent = (offset: number) => {
-        if (!tracks.length) return
-        const index = tracks.findIndex(item => item.id === track?.id)
-        onTrackSelect(tracks[(Math.max(0, index) + offset + tracks.length) % tracks.length])
+        if (queueLength) onTrackSelect((activeIndex + offset + queueLength) % queueLength)
     }
 
     const toggleLike = () => {
         if (!track) return
         void favorites.toggle(track)
-        if (!isLiked) setDislikedTracks(previous => ({ ...previous, [track.id]: false }))
-    }
-
-    const toggleDislike = () => {
-        if (!track) return
-        setDislikedTracks(previous => ({ ...previous, [track.id]: !isDisliked }))
-        if (!isDisliked && isLiked) void favorites.toggle(track)
     }
 
     const skipButton = (direction: 'previous' | 'next') => {
@@ -223,36 +209,6 @@ export function Player({
                     )}
                     {(!room || track) && (
                         <div className="player__progress">
-                            {!room &&
-                                (guest && track ? (
-                                    <a
-                                        className="player__button player__tool player__dislike"
-                                        href="/login"
-                                        data-link
-                                        aria-label="Войдите, чтобы отметить трек как не понравившийся"
-                                    >
-                                        <img
-                                            className="player__image player__reaction-image"
-                                            src={dislikeIcon}
-                                            alt=""
-                                        />
-                                    </a>
-                                ) : (
-                                    <button
-                                        className={`player__button player__tool player__dislike${isDisliked ? ' player__dislike--active' : ''}`}
-                                        type="button"
-                                        aria-label="Не нравится"
-                                        aria-pressed={isDisliked ? 'true' : 'false'}
-                                        disabled={!track}
-                                        onClick={toggleDislike}
-                                    >
-                                        <img
-                                            className="player__image player__reaction-image"
-                                            src={dislikeIcon}
-                                            alt=""
-                                        />
-                                    </button>
-                                ))}
                             <PlayerTimeline
                                 duration={duration}
                                 currentTime={currentTime}
@@ -287,13 +243,12 @@ export function Player({
                     <div className="player__extra">
                         {!room && (
                             <button
-                                className={`player__button player__queue-button${queueOpen ? ' player__queue-button--open' : ''}`}
+                                className="player__button player__queue-button"
                                 type="button"
                                 aria-label="Открыть очередь"
-                                aria-expanded={track && queueOpen ? 'true' : 'false'}
-                                aria-controls="player-queue"
+                                aria-haspopup="dialog"
                                 disabled={!track}
-                                onClick={onQueueToggle}
+                                onClick={onQueueOpen}
                             >
                                 <Icon className="player__queue-icon" name="queue" size={30} label={undefined} />
                             </button>
@@ -319,36 +274,6 @@ export function Player({
                             />
                         </div>
                     </div>
-                )}
-                {!room && track && queueOpen && (
-                    <section
-                        className="player__panel player__queue-panel"
-                        id="player-queue"
-                        aria-label="Очередь воспроизведения"
-                    >
-                        <h2 className="player__panel-title">Очередь</h2>
-                        {tracks.length ? (
-                            <ol className="player__queue-list">
-                                {tracks.map(item => (
-                                    <li key={item.id}>
-                                        <button
-                                            className={`player__button player__queue-track${item.id === track?.id ? ' player__queue-track--current' : ''}`}
-                                            type="button"
-                                            aria-current={item.id === track?.id ? 'true' : undefined}
-                                            onClick={() => {
-                                                onTrackSelect(item)
-                                                onQueueClose?.()
-                                            }}
-                                        >
-                                            {item.title || 'Без названия'}
-                                        </button>
-                                    </li>
-                                ))}
-                            </ol>
-                        ) : (
-                            <p>Очередь пока пуста.</p>
-                        )}
-                    </section>
                 )}
             </div>
         </footer>

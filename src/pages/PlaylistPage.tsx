@@ -4,10 +4,11 @@ import { createElement } from '@navse200/my-react'
 import { CatalogEmpty } from '../components/music/CatalogEmpty.tsx'
 import type { Playlist } from '../features/music/playlists.ts'
 import type { createPlaylistActions } from '../app/playlistActions.tsx'
-import type { CatalogStatus, Track } from '../types/domain.ts'
+import type { CatalogStatus, Track, TrackActions } from '../types/domain.ts'
 import { TrackCollectionPage } from './TrackCollectionPage.tsx'
 
 interface Props {
+    trackActions: TrackActions
     playlist: Playlist | null
     status: CatalogStatus
     error: string
@@ -30,6 +31,7 @@ export function PlaylistPage({
     loginHref,
     linkedTrackId,
     activeTrack,
+    trackActions,
     onPlay,
     onRetry,
     actions,
@@ -54,6 +56,7 @@ export function PlaylistPage({
                 notice={notice}
                 linkedTrackId={linkedTrackId}
                 activeTrack={activeTrack}
+                trackActions={trackActions}
                 onPlay={onPlay}
                 count={playlist.trackCount}
                 shareControls={
