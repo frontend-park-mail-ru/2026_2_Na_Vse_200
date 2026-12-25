@@ -29,6 +29,7 @@ interface Props {
     error: string
     onRetry: () => void
     linkedTrackId?: Track['id']
+    revealLinkedTrack?: boolean
     activeTrack?: Track
     onPlay: (track: Track, queue: Track[]) => void
     initialQuery: string
@@ -44,6 +45,7 @@ export function SearchPage({
     error,
     onRetry,
     linkedTrackId,
+    revealLinkedTrack,
     activeTrack,
     trackActions,
     onPlay,
@@ -136,6 +138,7 @@ export function SearchPage({
                             <TrackList
                                 tracks={tracks}
                                 linkedTrackId={linkedTrackId}
+                                revealLinkedTrack={revealLinkedTrack}
                                 activeTrack={activeTrack}
                                 trackActions={trackActions}
                                 onTrackSelect={track => onPlay(track, results.tracks)}

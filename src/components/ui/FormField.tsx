@@ -7,6 +7,7 @@ export const FormField = ({
     label,
     type = 'text',
     placeholder,
+    value,
     autoComplete,
     error,
     onInput,
@@ -29,6 +30,7 @@ export const FormField = ({
                     name={name}
                     type={password && visible ? 'text' : type}
                     placeholder={placeholder}
+                    value={value}
                     autoComplete={autoComplete}
                     required
                     disabled={disabled}

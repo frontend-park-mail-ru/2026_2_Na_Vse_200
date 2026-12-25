@@ -1,3 +1,5 @@
+import { EmailPage, type EmailMode } from './EmailPage.tsx'
+import { sendVerification } from './email.ts'
 import { createElement, useState } from '@navse200/my-react'
 import { AuthError, login } from '../features/auth/api.ts'
 import { SignupError, signup } from '../features/signup/api.ts'
@@ -16,20 +18,42 @@ export const AuthPage = (props: AuthPageProps) => {
     const title = registration ? 'Регистрация' : 'Вход'
     const submitText = registration ? 'Создать аккаунт' : 'Войти'
     const pendingText = registration ? 'Создаём аккаунт…' : 'Входим…'
+    const [step, setStep] = useState<EmailMode | undefined>(props.mode === 'login' ? props.initialStep : undefined)
+    const [address, setAddress] = useState('')
+    const recover = () => {
+        const input = document.getElementById('login-email') as HTMLInputElement | null
+        setAddress(input?.value.trim() ?? '')
+        setStep('forgot-password')
+        requestAnimationFrame(() => document.getElementById('recovery-email')?.focus())
+    }
+    const back = (email: string) => {
+        if (props.mode === 'login' && props.initialStep) {
+            history.replaceState(history.state, '', '/login')
+        }
+        setState({ message: '', errors: {}, pending: false })
+        setAddress(email)
+        setStep(undefined)
+        requestAnimationFrame(() => {
+            const input = document.getElementById('login-email') as HTMLInputElement | null
+            if (!input) return
+            input.value = email
+            input.focus()
+        })
+    }
     const [state, setState] = useState<FormState>({ message: '', errors: {}, pending: false })
     const fields: FormFieldProps[] = [
         {
             name: 'email',
             label: 'Электронная почта',
             type: 'email',
-            placeholder: registration ? 'электронная почта' : 'почта',
+            placeholder: 'name@example.ru',
             autoComplete: registration ? 'email' : 'username',
         },
         {
             name: 'password',
             label: 'Пароль',
             type: 'password',
-            placeholder: 'пароль',
+            placeholder: registration ? 'От 8 символов' : 'Введите пароль',
             autoComplete: registration ? 'new-password' : 'current-password',
         },
     ]
@@ -58,6 +82,7 @@ export const AuthPage = (props: AuthPageProps) => {
     const submit = async (event: SubmitEvent) => {
         event.preventDefault()
         if (state.pending) return
+
         const form = event.currentTarget as HTMLFormElement
         const { data, errors } = validate(form)
         if (Object.keys(errors).length) {
@@ -73,13 +98,14 @@ export const AuthPage = (props: AuthPageProps) => {
                 if (!form.isConnected) return
                 const password = form.elements.namedItem('password') as HTMLInputElement
                 password.value = ''
-                props.onRegistered(user)
+                props.onRegistered({ ...user, email_verified: false, emailNotice: await sendVerification() })
             } else {
                 const user = await login({ email: data.email, password: data.password })
                 if (form.isConnected) props.onAuthenticated?.(user)
             }
         } catch (error) {
             if (!form.isConnected) return
+
             const errors = error instanceof AuthError || error instanceof SignupError ? error.fields : {}
             setState({ errors, message: errorMessage(error), pending: false })
             if (registration && Object.keys(errors).length) {
@@ -111,51 +137,67 @@ export const AuthPage = (props: AuthPageProps) => {
                 className="auth-page__art"
                 aria-label={registration ? 'Музыка под настроение, каждый день' : undefined}
             >
-                <img className="auth-page__logo" src={logo} alt="2une tune" />
-                <p className="auth-page__slogan">
-                    {registration ? 'Музыка' : 'Слушай'}
-                    <br />
-                    {registration ? 'под твое' : 'Сохраняй'}
-                    <br />
-                    {registration ? 'настроение' : 'Открывай новое'}
-                </p>
+                <div className="auth-page__brand">
+                    <img className="auth-page__logo" src={logo} alt="2une tune" />
+                    <p className="auth-page__slogan">
+                        <span>{registration ? 'Музыка' : 'Слушай'}</span>
+                        <span>{registration ? 'под твое' : 'Сохраняй'}</span>
+                        <span>{registration ? 'настроение' : 'Открывай новое'}</span>
+                    </p>
+                </div>
             </aside>
             <div className="auth-page__panel">
                 <div className="auth-page__content">
-                    <h1 className="auth-page__title" id={`${props.mode}-title`} tabIndex={-1}>
-                        {title}
-                    </h1>
-                    {props.mode === 'login' && props.notice && (
-                        <p className="auth-page__notice" role="status">
-                            {props.notice}
-                        </p>
+                    {step ? (
+                        <EmailPage key={step} mode={step} initialEmail={address} onBack={back} />
+                    ) : (
+                        <div className="auth-page__credentials" key="credentials">
+                            <h1 className="auth-page__title" id={`${props.mode}-title`} tabIndex={-1}>
+                                {title}
+                            </h1>
+                            {props.mode === 'login' && props.notice && (
+                                <p className="auth-page__notice" role="status">
+                                    {props.notice}
+                                </p>
+                            )}
+                            <form
+                                className={`auth-page__form${registration ? '' : ' auth-page__form--login'}`}
+                                noValidate
+                                onSubmit={submit}
+                                aria-busy={state.pending ? 'true' : 'false'}
+                            >
+                                {!registration && feedback}
+                                {fields.map(renderField)}
+                                {!registration && (
+                                    <button
+                                        type="button"
+                                        className="auth-page__action auth-page__forgot"
+                                        onClick={recover}
+                                        disabled={state.pending}
+                                    >
+                                        Забыли пароль?
+                                    </button>
+                                )}
+                                {registration && feedback}
+                                <button className="auth-page__submit" type="submit" disabled={state.pending}>
+                                    {state.pending ? pendingText : submitText}
+                                </button>
+                            </form>
+                            <p className="auth-page__switch">
+                                {registration ? 'Уже есть аккаунт? ' : 'Нет аккаунта? '}
+                                <a
+                                    className="auth-page__switch-link"
+                                    href={
+                                        (registration ? '/login' : '/signup') +
+                                        (props.next ? `?next=${encodeURIComponent(props.next)}` : '')
+                                    }
+                                    data-link
+                                >
+                                    {registration ? 'Войти' : 'Зарегистрироваться'}
+                                </a>
+                            </p>
+                        </div>
                     )}
-                    <form
-                        className={`auth-page__form${registration ? '' : ' auth-page__form--login'}`}
-                        noValidate
-                        onSubmit={submit}
-                        aria-busy={state.pending ? 'true' : 'false'}
-                    >
-                        {!registration && feedback}
-                        {fields.map(renderField)}
-                        {registration && feedback}
-                        <button className="auth-page__submit" type="submit" disabled={state.pending}>
-                            {state.pending ? pendingText : submitText}
-                        </button>
-                    </form>
-                    <p className="auth-page__switch">
-                        {registration ? 'Уже есть аккаунт? ' : 'Нет аккаунта? '}
-                        <a
-                            className="auth-page__switch-link"
-                            href={
-                                (registration ? '/login' : '/signup') +
-                                (props.next ? `?next=${encodeURIComponent(props.next)}` : '')
-                            }
-                            data-link
-                        >
-                            {registration ? 'Войти' : 'Зарегистрироваться'}
-                        </a>
-                    </p>
                 </div>
             </div>
         </section>

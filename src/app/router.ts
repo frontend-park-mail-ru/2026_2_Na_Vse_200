@@ -1,4 +1,4 @@
-import { VanillaRouter } from '../shared/lib/VanillaRouter.ts'
+﻿import { VanillaRouter } from '../shared/lib/VanillaRouter.ts'
 import { albumHref } from '../features/music/catalog.ts'
 import { ARTIST_ROUTE } from '../features/artist/route.ts'
 
@@ -7,6 +7,9 @@ const routes = {
     '/profile': 'profile',
     '/profile/music-portrait': 'music-portrait',
     '/signup': 'signup',
+    '/verify-email': 'verify-email',
+    '/forgot-password': 'forgot-password',
+    '/reset-password': 'reset-password',
     '/login': 'login',
     [ARTIST_ROUTE.path]: ARTIST_ROUTE.name,
     '/albums/:id': 'album',
@@ -38,6 +41,9 @@ const routeMeta: Record<AppRoute, { title: string; needsSession: boolean }> = {
     rooms: { title: 'Музыкальная комната', needsSession: true },
     'room-host': { title: 'Музыкальная комната', needsSession: true },
     'room-guest': { title: 'Музыкальная комната', needsSession: true },
+    'verify-email': { title: 'Подтверждение почты', needsSession: false },
+    'forgot-password': { title: 'Восстановление пароля', needsSession: false },
+    'reset-password': { title: 'Новый пароль', needsSession: false },
     login: { title: 'Вход', needsSession: false },
     signup: { title: 'Регистрация', needsSession: false },
     'not-found': { title: 'Страница не найдена', needsSession: false },
@@ -48,6 +54,7 @@ export function replaceTrack(router: VanillaRouter, trackId: string | undefined)
     if (route === 'album') url.pathname = albumHref(id)
     if (trackId) url.searchParams.set('track', trackId)
     else url.searchParams.delete('track')
+    if (['verify-email', 'reset-password'].includes(route)) return
     if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url.href)
 }
 
@@ -65,3 +72,5 @@ export function getAppLocation(router: VanillaRouter) {
         ...routeMeta[route],
     }
 }
+
+

@@ -1,0 +1,9 @@
+{
+    "name": "2une — обновление музыкальной комнаты",
+    "id": "1598122202612220001",
+    "api": "1.0.0",
+    "main": "code.js",
+    "editorType": ["figma"],
+    "documentAccess": "dynamic-page",
+    "networkAccess": { "allowedDomains": ["none"] }
+}

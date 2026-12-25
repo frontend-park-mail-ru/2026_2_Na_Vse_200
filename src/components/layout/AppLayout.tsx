@@ -24,7 +24,8 @@ export function AppLayout({
 }: AppLayoutProps) {
     const inRoom = route.startsWith('room-')
     const showPlayer = Boolean(roomPlayer || (!inRoom && activeTrack))
-    if (route === 'signup' || route === 'login' || route === 'not-found') {
+    const auth = ['login', 'signup', 'forgot-password', 'reset-password', 'verify-email'].includes(route)
+    if (auth || route === 'not-found') {
         return (
             <main className="application__content" id="main-content" tabIndex={-1}>
                 {children}

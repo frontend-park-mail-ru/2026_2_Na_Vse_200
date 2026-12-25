@@ -1,3 +1,4 @@
+import { sendVerification } from './email.ts'
 import { createElement, useState } from '@navse200/my-react'
 import { UserAvatar } from '../components/profile/UserAvatar.tsx'
 import { Icon } from '../components/ui/Icon.tsx'
@@ -37,10 +38,26 @@ export const ProfilePage = ({
                 onAccountClosed(action === 'delete' ? 'Аккаунт удалён.' : 'Пароль изменён. Войдите с новым паролем.')
                 return
             }
+            if (updated && updated.email !== user.email) {
+                onUserUpdated({ ...updated, email_verified: false, emailNotice: '' })
+                void resend()
+                return
+            }
             if (updated) onUserUpdated(updated)
             setNotice(action === 'password' ? 'Пароль изменён' : 'E-mail изменён')
         }
         modals.open(<AccountDialog action={action} user={user} onSuccess={done} onExpired={onSessionExpired} />)
+    }
+    const [remaining, setRemaining] = useState(0)
+    const resend = async () => {
+        setRemaining(60)
+        const until = Date.now() + 60000
+        const timer = window.setInterval(() => {
+            const seconds = Math.max(0, Math.ceil((until - Date.now()) / 1000))
+            setRemaining(seconds)
+            if (!seconds) window.clearInterval(timer)
+        }, 1000)
+        setNotice(await sendVerification())
     }
     const editEmail = () => openAccount('email')
     const editPassword = () => openAccount('password')
@@ -63,7 +80,7 @@ export const ProfilePage = ({
                 </div>
             </div>
             <p className="profile-page__notice" role="status">
-                {notice}
+                {notice || user.emailNotice}
             </p>
             <section className="profile-page__account" aria-labelledby="profile-account-title">
                 <h2 id="profile-account-title">Аккаунт</h2>
@@ -71,7 +88,39 @@ export const ProfilePage = ({
                     <div className="profile-page__row">
                         <dt>E-mail</dt>
                         <dd className="profile-page__value">
-                            <span>{user.email}</span>
+                            <div className="profile-page__email">
+                                <span>{user.email}</span>
+                                <span
+                                    className={
+                                        user.email_verified ? 'email-state email-state--verified' : 'email-state'
+                                    }
+                                >
+                                    <Icon name={user.email_verified ? 'check' : 'envelope'} size={16} />
+                                    {user.email_verified === undefined
+                                        ? 'Статус недоступен'
+                                        : user.email_verified
+                                          ? 'Почта подтверждена'
+                                          : 'Почта не подтверждена'}
+                                </span>
+                                {user.email_verified === false && (
+                                    <div className="profile-page__verify">
+                                        <p>
+                                            Подтвердите адрес по ссылке из письма, чтобы восстановить доступ, если
+                                            забудете пароль.
+                                        </p>
+                                        <button
+                                            type="button"
+                                            className="profile-page__resend"
+                                            disabled={remaining > 0 || authAction}
+                                            onClick={resend}
+                                        >
+                                            {remaining
+                                                ? 'Повторить через ' + remaining + ' с'
+                                                : 'Отправить письмо ещё раз'}
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
                             <button
                                 className="profile-page__link"
                                 type="button"

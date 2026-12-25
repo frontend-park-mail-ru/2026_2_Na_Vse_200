@@ -16,6 +16,7 @@ interface Props {
     notice?: string
     loginHref?: string
     linkedTrackId?: Track['id']
+    revealLinkedTrack?: boolean
     activeTrack?: Track
     onPlay: (track: Track, tracks: Track[]) => void
     onRetry: () => void
@@ -30,6 +31,7 @@ export function PlaylistPage({
     notice,
     loginHref,
     linkedTrackId,
+    revealLinkedTrack,
     activeTrack,
     trackActions,
     onPlay,
@@ -55,6 +57,7 @@ export function PlaylistPage({
                 tracks={playlist.tracks}
                 notice={notice}
                 linkedTrackId={linkedTrackId}
+                revealLinkedTrack={revealLinkedTrack}
                 activeTrack={activeTrack}
                 trackActions={trackActions}
                 onPlay={onPlay}

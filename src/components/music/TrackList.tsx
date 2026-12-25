@@ -14,6 +14,7 @@ interface Props<T extends Track> {
     albumId?: Track['id']
     artistId?: Track['id']
     linkedTrackId?: Track['id']
+    revealLinkedTrack?: boolean
     tracks: T[]
     activeTrack?: { id: Track['id'] }
     onTrackSelect: (track: T) => void
@@ -131,6 +132,7 @@ export function TrackList<T extends Track>({
     albumId,
     artistId,
     linkedTrackId,
+    revealLinkedTrack = false,
     tracks,
     activeTrack,
     onTrackSelect,
@@ -150,13 +152,18 @@ export function TrackList<T extends Track>({
             if (menu.element?.parentElement?.contains(event.target.closest('.track-list__more'))) return
             setMenuTrack(null)
         },
+        closeOnEscape(event: KeyboardEvent) {
+            if (event.key === 'Escape') setMenuTrack(null)
+        },
         attach(element: Element | null) {
             menu.element = element
             if (element) {
                 positionMenu(element)
                 document.addEventListener('click', menu.closeOutside, true)
+                document.addEventListener('keydown', menu.closeOnEscape)
             } else {
                 document.removeEventListener('click', menu.closeOutside, true)
+                document.removeEventListener('keydown', menu.closeOnEscape)
             }
         },
     })
@@ -179,9 +186,6 @@ export function TrackList<T extends Track>({
         <ol
             className={`track-list${columns ? ' track-list--columns' : ''}${longColumns ? ' track-list--long-columns' : ''}`}
             aria-label={label}
-            onKeyDown={event => {
-                if (event.key === 'Escape') setMenuTrack(null)
-            }}
         >
             {tracks.map((track, index) => {
                 const linked = linkedTrackId === track.id
@@ -189,7 +193,7 @@ export function TrackList<T extends Track>({
                 const sharePath = menuTrack === track.id ? trackHref(track, albumId, artistId) : undefined
                 return (
                     <li
-                        ref={linked ? revealTrack : undefined}
+                        ref={linked && revealLinkedTrack ? revealTrack : undefined}
                         className={`track-list__item${highlighted ? ' track-list__item--active' : ''}`}
                         key={track.id}
                     >

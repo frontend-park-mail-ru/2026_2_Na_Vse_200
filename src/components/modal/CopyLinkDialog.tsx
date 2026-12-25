@@ -9,9 +9,10 @@ interface Props {
     label?: string
     description?: string
     copiedButtonLabel?: string
+    qrPath?: string
 }
 
-export function CopyLinkDialog({ title, link, label = 'Ссылка', description, copiedButtonLabel }: Props) {
+export function CopyLinkDialog({ title, link, label = 'Ссылка', description, copiedButtonLabel, qrPath }: Props) {
     const [status, setStatus] = useState<'idle' | 'copied' | 'manual'>('idle')
 
     const copy = async (event: MouseEvent) => {
@@ -31,6 +32,16 @@ export function CopyLinkDialog({ title, link, label = 'Ссылка', descriptio
     return (
         <Modal title={title} className="copy-link-dialog">
             <div className="copy-link-dialog__body">
+                {qrPath && (
+                    <svg
+                        className="copy-link-dialog__qr"
+                        viewBox="0 0 49 49"
+                        role="img"
+                        aria-label="QR-код для входа в комнату"
+                    >
+                        <path d={qrPath} fill="#000" />
+                    </svg>
+                )}
                 {description && <p>{description}</p>}
                 <label className="copy-link-dialog__field">
                     {label}

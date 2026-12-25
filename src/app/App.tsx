@@ -1,3 +1,5 @@
+import { verifiedEmail } from '../pages/email.ts'
+import { connectEmailTabs } from '../pages/emailTabs.ts'
 import { createElement, render } from '@navse200/my-react'
 import { modals } from '../components/modal/manager.ts'
 import { PlayerQueue } from '../components/player/PlayerQueue.tsx'
@@ -43,9 +45,11 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
     const session = createSession()
     const player = createPlayer()
     let pendingTrackId: string | undefined
+    let navigationTrackId: string | undefined
     let visibleTracks: Track[] = []
     const playback = createPlaybackQueue(player, renderCurrent, track => {
         pendingTrackId = undefined
+        if (navigationTrackId !== String(track?.id)) navigationTrackId = undefined
         const present = track && visibleTracks.some(item => String(item.id) === String(track.id))
         replaceTrack(router, present ? String(track.id) : undefined)
         if (!track && modals.getState().content?.key === 'player-queue') modals.close()
@@ -78,6 +82,24 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
     let roomOwner: string | undefined
     let roomEntry: RoomEntry | undefined
     let roomEntryTarget = ''
+    let roomPlaybackSelected = false
+
+    const selectRoomPlayback = () => {
+        if (roomPlaybackSelected) return
+        roomPlaybackSelected = true
+        player.pause()
+        renderCurrent()
+    }
+
+    const playCatalogTrack = (track: Track, tracks: Track[], fromLink = false) => {
+        pendingTrackId = undefined
+        if (!fromLink) navigationTrackId = undefined
+        if (roomPlaybackSelected) {
+            roomPlaybackSelected = false
+            roomController?.pauseForCatalog()
+        }
+        playback.playFrom(track, tracks)
+    }
 
     const resetRoomEntry = () => {
         roomEntry?.request.abort()
@@ -113,6 +135,9 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
 
     const roomChanged = () => {
         const current = roomController
+        if (current && ['closed', 'unavailable', 'failed'].includes(current.getState().access)) {
+            roomPlaybackSelected = false
+        }
         if (current && roomEntryTarget === current.href) {
             const { access } = current.getState()
             if (access === 'ready') roomEntryTarget = ''
@@ -142,6 +167,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
             roomController = undefined
             roomKey = ''
             roomOwner = undefined
+            roomPlaybackSelected = false
         }
         if (route !== 'rooms' && !inRoom) return
         if (status === 'idle') void session.restore()
@@ -158,7 +184,20 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
             } else {
                 roomKey = nextKey
                 roomOwner = owner
-                roomController = createRoomController(id, host, invite, roomChanged, session.clear, playlists.saveRoom)
+                const personalPlayback = player.getState()
+                roomPlaybackSelected = !personalPlayback.playing && !personalPlayback.loading
+                roomController = createRoomController(
+                    id,
+                    host,
+                    invite,
+                    roomChanged,
+                    session.clear,
+                    playlists.saveRoom,
+                    {
+                        isSelected: () => roomPlaybackSelected,
+                        select: selectRoomPlayback,
+                    },
+                )
                 roomController.setListeningSession(user.id, !session.getState().pending)
                 roomController.start()
             }
@@ -167,6 +206,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
 
     const updateSearch = (query: string, tab: SearchKind) => {
         pendingTrackId = undefined
+        navigationTrackId = undefined
         const params = new URLSearchParams()
         const trimmedQuery = query.trim()
         if (trimmedQuery) params.set('q', trimmedQuery)
@@ -196,11 +236,47 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
         renderCurrent()
     }
 
+    let checkedEmail = ''
+    function checkEmail() {
+        const { user, status } = session.getState()
+        if (!user || status !== 'ready' || getAppLocation(router).route !== 'profile') return
+        const key = String(user.id) + ':' + user.email
+        if (key === checkedEmail) return
+        checkedEmail = key
+        void verifiedEmail()
+            .then(verified => {
+                const current = session.getState().user
+                if (
+                    disposed ||
+                    !current ||
+                    current.id !== user.id ||
+                    current.email !== user.email ||
+                    verified === undefined
+                )
+                    return
+                if (current.email_verified !== verified)
+                    session.setUser({
+                        ...current,
+                        email_verified: verified,
+                        emailNotice: verified ? '' : current.emailNotice,
+                    })
+            })
+            .catch(() => {
+                checkedEmail = ''
+            })
+    }
+    const refreshEmail = () => {
+        checkedEmail = ''
+        checkEmail()
+    }
+    window.addEventListener('focus', refreshEmail)
+    let previousAuth: 'login' | 'signup' | undefined
     function renderCurrent() {
         if (disposed) return
         const location = getAppLocation(router)
         const { route, id, title, needsSession } = location
         const inRoom = route === 'room-host' || route === 'room-guest'
+        checkEmail()
         const sessionState = session.getState()
         const { user, status, error } = sessionState
         const catalog = appStore.getState()
@@ -228,7 +304,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
         const connectedRoom = roomController?.getState()
         const roomActive = connectedRoom?.access === 'ready'
         const roomHasAudio = roomActive && roomController?.host && connectedRoom.room?.has_lease
-        const catalogAudio = !inRoom && !roomHasAudio
+        const catalogAudio = !roomPlaybackSelected
         visibleTracks = route === 'home' ? catalog.tracks : (routeQueues[route] ?? [])
         const linkedTrack = location.trackId
             ? visibleTracks.find(track => String(track.id) === location.trackId)
@@ -240,8 +316,8 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
             if (route === 'album' || route === 'artist') {
                 if (collectionReady && (status === 'ready' || status === 'offline')) {
                     pendingTrackId = undefined
-                    if (linkedTrack && catalogAudio) {
-                        playback.playFrom(linkedTrack, routeQueue)
+                    if (linkedTrack) {
+                        playCatalogTrack(linkedTrack, routeQueue, true)
                         return
                     }
                 }
@@ -259,7 +335,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
         const roomPlayback = connectedRoom?.playback
         const canControlRoom = roomHasAudio && !connectedRoom.pending && !connectedRoom.disconnected
         const roomPlayer =
-            inRoom && room && roomController
+            roomPlaybackSelected && room && roomController
                 ? {
                       track: roomTrack,
                       options: {
@@ -343,6 +419,8 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
                             key={roomKey}
                             controller={roomController}
                             host={route === 'room-host'}
+                            roomPlaybackSelected={roomPlaybackSelected}
+                            onSelectRoomPlayback={selectRoomPlayback}
                             navigate={url => router.navigate(url)}
                         />
                     ) : (
@@ -391,26 +469,33 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
                         }}
                         trackList={{
                             linkedTrackId: linkedTrack?.id,
-                            activeTrack,
+                            revealLinkedTrack:
+                                navigationTrackId !== undefined && navigationTrackId === location.trackId,
+                            activeTrack: catalogAudio ? activeTrack : roomTrack,
                             trackActions: {
                                 addToQueue: catalogAudio ? addToQueue : undefined,
                                 addToPlaylist: playlistActions.addToPlaylist,
                             },
-                            onTrackSelect: track => {
-                                if (catalogAudio) playback.playFrom(track, routeQueue)
-                            },
+                            onTrackSelect: track => playCatalogTrack(track, routeQueue),
                             tracksStatus: data.status === 'idle' ? 'loading' : data.status,
                             tracksError: data.error,
                             onTracksRetry:
                                 route === 'artist' ? () => void artist.load(id, getCacheScope()) : appStore.loadCatalog,
                         }}
-                        onPlay={playback.playFrom}
+                        onPlay={playCatalogTrack}
                         onLibraryRetry={playlists.loadList}
                     />
                 )}
             </AppShell>,
             container,
         )
+        // RoutePage remounts on each auth step. Animate only entry into the shared layout.
+        const authPage = container.querySelector('.auth-page')
+        const authMode = authPage ? (route === 'signup' ? 'signup' : 'login') : undefined
+        if (authPage && previousAuth !== authMode) {
+            authPage.classList.add(previousAuth ? 'auth-page--switch' : 'auth-page--enter')
+        }
+        previousAuth = authMode
         modals.afterRender()
     }
 
@@ -471,6 +556,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
     const handleRoute = () => {
         const { route, url, trackId } = getAppLocation(router)
         pendingTrackId = trackId
+        navigationTrackId = trackId
         modals.close()
         artist.cancel()
         if (route !== 'music-portrait') portrait.reset()
@@ -537,6 +623,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
     ]
     renderCurrent()
     router.on('route', handleRoute).listen()
+    const disconnectEmailTabs = connectEmailTabs(path => router.navigate(path))
     return () => {
         disposed = true
         unsubscribe.forEach(stop => stop())
@@ -553,6 +640,7 @@ export const mountApp = (container: HTMLElement, router: VanillaRouter) => {
         player.dispose()
         roomController?.dispose()
         resetRoomEntry()
+        disconnectEmailTabs()
         router.off('route', handleRoute).destroy()
         modals.close()
         render(null, container)
