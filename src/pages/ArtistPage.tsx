@@ -17,6 +17,7 @@ export function ArtistPage({
     artist,
     artistId,
     linkedTrackId,
+    revealLinkedTrack,
     trackId,
     activeTrack,
     trackActions,
@@ -97,6 +98,7 @@ export function ArtistPage({
                         artistId={artistId}
                         tracks={tracks}
                         linkedTrackId={linkedTrackId}
+                        revealLinkedTrack={revealLinkedTrack}
                         activeTrack={activeTrack}
                         trackActions={trackActions}
                         onTrackSelect={onTrackSelect}

@@ -18,6 +18,7 @@ interface Props {
     kind: 'playlist' | 'favorites' | 'album'
     albumId?: Track['id']
     linkedTrackId?: Track['id']
+    revealLinkedTrack?: boolean
     sharePath?: string
     cover?: string | null
     description?: string
@@ -43,6 +44,7 @@ export function TrackCollectionPage({
     kind,
     albumId,
     linkedTrackId,
+    revealLinkedTrack,
     sharePath,
     cover,
     description,
@@ -157,6 +159,7 @@ export function TrackCollectionPage({
                         <TrackList
                             albumId={albumId}
                             linkedTrackId={linkedTrackId}
+                            revealLinkedTrack={revealLinkedTrack}
                             tracks={tracks}
                             activeTrack={activeTrack}
                             trackActions={trackActions}

@@ -44,3 +44,13 @@
     overflow: hidden;
     clip-path: inset(50%);
 }
+
+.copy-link-dialog__qr {
+    display: block;
+    justify-self: center;
+    width: min(245px, 100%, 34dvh);
+    aspect-ratio: 1;
+    background: white;
+    border-radius: 12px;
+    shape-rendering: crispEdges;
+}

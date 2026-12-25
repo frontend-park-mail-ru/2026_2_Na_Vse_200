@@ -3,6 +3,7 @@ export interface FormFieldProps {
     label: string
     type?: 'text' | 'email' | 'password'
     placeholder?: string
+    value?: string
     autoComplete?: string
     error?: string
     onInput?: (event: Event) => void

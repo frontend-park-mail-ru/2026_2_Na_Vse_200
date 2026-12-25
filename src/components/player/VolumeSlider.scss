@@ -3,11 +3,16 @@
     height: var(--volume-hit-height);
     margin: calc((var(--volume-track-height, 3px) - var(--volume-hit-height)) / 2) 0;
     appearance: none;
-    border-radius: 4px;
+    box-sizing: border-box;
+    padding: calc((var(--volume-hit-height) - var(--volume-track-height, 3px)) / 2) 0;
+    border: 0;
+    border-radius: calc(var(--volume-track-height, 3px) / 2) / 50%;
     background-color: transparent;
+    background-clip: content-box;
+    background-origin: content-box;
     background-position: center;
     background-repeat: no-repeat;
-    background-size: 100% var(--volume-track-height, 3px);
+    background-size: 100% 100%;
     cursor: pointer;
 }
 

@@ -92,7 +92,9 @@ export function createPlaybackQueue(player: AudioPlayer, renderCurrent: () => vo
         activate(next, nextIndex, finished || playing || loading, next?.id === selectedTrack?.id)
     }
 
-    player.setOnEnded(() => removeFromQueue(activeIndex, true))
+    player.setOnEnded(() => {
+        if (player.getState().available) removeFromQueue(activeIndex, true)
+    })
 
     const reset = () => {
         selectedTrack = undefined

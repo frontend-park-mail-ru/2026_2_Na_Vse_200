@@ -21,6 +21,7 @@ interface RoomState {
     access: Access
     room?: RoomSnapshot
     playback?: PlaybackState
+    cooldown: number
     pending: boolean
     disconnected: boolean
     playerBusy: boolean
@@ -48,6 +49,7 @@ export function createRoomController(
     render: () => void,
     onUnauthorized: () => void,
     savePlaylist: (id: string, title: string, trackIds: string[], signal: AbortSignal) => Promise<void>,
+    playbackSelection: { isSelected: () => boolean; select: () => void },
 ) {
     const base = roomPath(id)
     const hostPath = base + '/host'
@@ -57,6 +59,7 @@ export function createRoomController(
     const addRequests = new Map<string, string>()
     let activeItem = ''
     let endedItem = ''
+    let pauseRequested = false
     let leaseValidUntil = 0
     let retryTimer = 0
     let heartbeatTimer = 0
@@ -65,6 +68,17 @@ export function createRoomController(
     let opening = false
     let connected = false
     let leaseTimer = 0
+    let cooldownTimer = 0
+    const startCooldown = () => {
+        window.clearTimeout(cooldownTimer)
+        const until = performance.now() + 2000
+        const tick = () => {
+            const remaining = Math.max(0, Math.ceil((until - performance.now()) / 1000))
+            update({ cooldown: remaining })
+            if (remaining && !lifetime.signal.aborted) cooldownTimer = window.setTimeout(tick, 1000)
+        }
+        tick()
+    }
     let searchTimer = 0
     let searchTask: AbortController | undefined
     let historyTask: AbortController | undefined
@@ -72,6 +86,7 @@ export function createRoomController(
     let positionReceivedAt = 0
     let state: RoomState = {
         access: 'loading',
+        cooldown: 0,
         pending: false,
         disconnected: false,
         playerBusy: false,
@@ -100,7 +115,15 @@ export function createRoomController(
         if (state.room?.has_lease && state.playback) return state.playback.currentTime
         if (!state.room) return 0
         const elapsed = state.room.playing && !state.disconnected ? performance.now() - positionReceivedAt : 0
-        return (state.room.position_ms + elapsed) / 1000
+        const seconds = (state.room.position_ms + elapsed) / 1000
+        const duration = state.room.current?.track.duration_ms
+        return duration && duration > 0 ? Math.min(seconds, duration / 1000) : seconds
+    }
+
+    const releasePlayer = () => {
+        leaseValidUntil = 0
+        window.clearTimeout(leaseTimer)
+        player?.pause()
     }
 
     const apply = (room: RoomSnapshot, authority?: boolean, renewed = false) => {
@@ -121,21 +144,19 @@ export function createRoomController(
             leaseValidUntil = performance.now() + 21000
             window.clearTimeout(leaseTimer)
             leaseTimer = window.setTimeout(() => {
-                player?.pause()
+                if (state.access !== 'ready') return
+                releasePlayer()
                 if (state.room) update({ room: { ...state.room, has_lease: false }, disconnected: true })
+                socket?.close()
             }, 21000)
         }
-        if (authority === false) {
-            leaseValidUntil = 0
-            window.clearTimeout(leaseTimer)
-            if (player?.getState().playing) player.pause()
-        }
+        if (authority === false) releasePlayer()
         positionReceivedAt = performance.now()
         update({
             access: 'ready',
             room: { ...room, has_lease: authority ?? state.room?.has_lease ?? false },
             playback: player?.getState(),
-            playerBusy: authority === false,
+            playerBusy: authority === undefined ? state.playerBusy : !authority,
             disconnected: false,
         })
         if (historyChanged) void refreshHistory()
@@ -162,18 +183,22 @@ export function createRoomController(
     const handleError = (error: unknown, background = false) => {
         if (lifetime.signal.aborted) return
         if (error instanceof RoomError) {
+            if (error.code === 'room_cooldown') {
+                startCooldown()
+                return
+            }
             if (error.code === 'room_closed') {
-                player?.pause()
+                releasePlayer()
                 update({ access: 'closed', error: error.message, notice: '' })
                 return
             }
             if (error.code === 'room_not_found' || error.code === 'invalid_invite') {
-                player?.pause()
+                releasePlayer()
                 update({ access: 'unavailable', error: 'Ссылка-приглашение недействительна или устарела.' })
                 return
             }
             if (error.status === 401) {
-                player?.pause()
+                releasePlayer()
                 onUnauthorized()
                 return
             }
@@ -202,13 +227,14 @@ export function createRoomController(
     }
 
     const send = async (command: RoomCommand) => {
-        if (!socket || !connected) throw new Error('??????????????? ????? ? ????????.')
+        if (!socket || !connected)
+            throw new Error('Восстанавливаем связь с комнатой. Повторите действие после подключения.')
         return socket.send(command)
     }
 
     const sendRoom = async (command: RoomCommand) => {
         const room = await send(command)
-        if (!room) throw new Error('?????? ?? ?????? ????????? ???????.')
+        if (!room) throw new Error('Сервер не вернул состояние комнаты. Обновите страницу.')
         return room
     }
 
@@ -243,14 +269,19 @@ export function createRoomController(
         } catch (error) {
             if (socket !== current) return
             if (error instanceof RoomError && error.code === 'room_player_busy') {
-                if (state.room) apply(state.room, false)
-            } else if (error instanceof RoomError) {
-                handleError(error, true)
+                // A failed heartbeat carries no fresh position. Keep the last snapshot clock.
+                releasePlayer()
+                if (state.room) update({ room: { ...state.room, has_lease: false }, playerBusy: true })
+            } else {
+                if (error instanceof RoomError) handleError(error, true)
                 current.close()
             }
         } finally {
             if (socket === current && !lifetime.signal.aborted) {
-                heartbeatTimer = window.setTimeout(() => void heartbeat(current), 8000)
+                heartbeatTimer = window.setTimeout(() => {
+                    heartbeatTimer = 0
+                    void heartbeat(current)
+                }, 8000)
             }
         }
     }
@@ -294,8 +325,9 @@ export function createRoomController(
                         socket = undefined
                         connected = false
                         window.clearTimeout(heartbeatTimer)
+                        heartbeatTimer = 0
                         if (lifetime.signal.aborted || ['join', 'closed', 'unavailable'].includes(state.access)) return
-                        handleError(new Error('????? ? ???????? ????????.'), true)
+                        handleError(new Error('Связь с комнатой потеряна.'), true)
                         scheduleReconnect()
                     },
                 )
@@ -324,8 +356,9 @@ export function createRoomController(
             return false
         } finally {
             update({ pending: false })
+            flushPause()
             if (endedItem) {
-                const next = endedItem === activeItem && state.access === 'ready'
+                const next = playbackSelection.isSelected() && endedItem === activeItem && state.access === 'ready'
                 endedItem = ''
                 if (next) queueMicrotask(() => void advance())
             }
@@ -343,12 +376,70 @@ export function createRoomController(
         if (version === commandVersion) apply(room, room.has_lease)
     }
 
-    const advance = async (direction: 'next' | 'previous' = 'next') => {
-        if (lifetime.signal.aborted || !player || !state.room?.has_lease || performance.now() >= leaseValidUntil) return
+    function flushPause() {
+        if (!pauseRequested || state.pending) return
+        pauseRequested = false
+        if (
+            playbackSelection.isSelected() ||
+            lifetime.signal.aborted ||
+            state.access !== 'ready' ||
+            !connected ||
+            !state.room?.has_lease ||
+            !activeItem ||
+            performance.now() >= leaseValidUntil
+        )
+            return
+        void task(async () => publishPlayback())
+    }
+
+    const canControlPlayback = () =>
+        !lifetime.signal.aborted &&
+        state.access === 'ready' &&
+        !state.pending &&
+        !state.disconnected &&
+        state.room?.has_lease &&
+        performance.now() < leaseValidUntil
+
+    const advance = async (direction: 'next' | 'previous' = 'next', selectedItem?: string) => {
+        const current = state.room
+        if (!player || !current || !canControlPlayback()) return
+        if (selectedItem) playbackSelection.select()
+        else if (!playbackSelection.isSelected()) return
         await task(async () => {
+            if (selectedItem) {
+                const order = current.queue.map(item => item.id)
+                if (!order.includes(selectedItem)) throw new Error('Трек больше не находится в очереди.')
+                if (order[0] !== selectedItem) {
+                    // Ставим выбранный трек первым, сохраняя порядок остальных треков.
+                    apply(
+                        await control('reorder', {
+                            Order: [selectedItem, ...order.filter(item => item !== selectedItem)],
+                            Revision: current.revision,
+                        }),
+                    )
+                }
+                if (state.room?.queue[0]?.id !== selectedItem) {
+                    throw new Error('Очередь изменилась. Выберите трек ещё раз.')
+                }
+                if (
+                    !playbackSelection.isSelected() ||
+                    state.access !== 'ready' ||
+                    !state.room.has_lease ||
+                    performance.now() >= leaseValidUntil
+                )
+                    return
+            }
             const room = await control(direction, { Expected: activeItem })
             apply(room, room.has_lease)
-            if (room.current) {
+            if (selectedItem && state.room?.current?.id !== selectedItem) {
+                throw new Error('Очередь изменилась. Выберите трек ещё раз.')
+            }
+            if (
+                playbackSelection.isSelected() &&
+                state.access === 'ready' &&
+                state.room?.has_lease &&
+                state.room.current
+            ) {
                 await player.play()
                 await publishPlayback()
             }
@@ -356,6 +447,7 @@ export function createRoomController(
     }
 
     player?.setOnEnded(() => {
+        if (!playbackSelection.isSelected()) return
         if (state.pending) endedItem = activeItem
         else void advance()
     })
@@ -363,7 +455,14 @@ export function createRoomController(
     const reconnect = () => retry()
     window.addEventListener('online', reconnect)
     const resume = () => {
-        if (document.visibilityState === 'visible' && state.access === 'ready') retry()
+        if (document.visibilityState !== 'visible') return
+        if (state.access === 'failed' || (state.access === 'ready' && !socket)) {
+            retry()
+        } else if (socket && connected && heartbeatTimer) {
+            window.clearTimeout(heartbeatTimer)
+            heartbeatTimer = 0
+            void heartbeat(socket)
+        }
     }
     document.addEventListener('visibilitychange', resume)
 
@@ -385,14 +484,7 @@ export function createRoomController(
     }
 
     const positionTimer = window.setInterval(() => {
-        if (
-            state.access === 'ready' &&
-            state.room?.playing &&
-            !state.room.has_lease &&
-            !state.disconnected &&
-            window.location.pathname === (host ? hostPath : base)
-        )
-            render()
+        if (state.access === 'ready' && state.room?.playing && !state.room.has_lease && !state.disconnected) render()
     }, 500)
 
     return {
@@ -444,6 +536,7 @@ export function createRoomController(
                 apply(room)
                 update({ notice: `«${track.title}» добавлен в очередь.`, addedItem: item })
             })
+            if (added && !host) startCooldown()
             if (!added && fromSearch && state.error && state.access === 'ready') {
                 update({ searchError: state.error, error: '' })
             }
@@ -462,14 +555,24 @@ export function createRoomController(
             task(async () => apply(await control('reorder', { Order: order, Revision: revision }))),
         previous: () => advance('previous'),
         next: () => advance(),
+        playQueued: (item: string) => advance('next', item),
         play: () => {
-            if (!player || !state.room?.has_lease || performance.now() >= leaseValidUntil) return
+            if (!player || !canControlPlayback()) return
+            playbackSelection.select()
             if (!activeItem) return advance()
             return task(async () => {
                 if (player.getState().playing) player.pause()
                 else await player.play()
                 await publishPlayback()
             })
+        },
+        pauseForCatalog() {
+            if (!player) return
+            const playback = player.getState()
+            pauseRequested = Boolean(state.pending || state.room?.playing || playback.playing || playback.loading)
+            endedItem = ''
+            player.pause()
+            flushPause()
         },
         remove: (item: string) =>
             task(async () =>
@@ -489,6 +592,7 @@ export function createRoomController(
                 update({ access: 'closed', error: '', notice: '' })
             }),
         dispose() {
+            window.clearTimeout(cooldownTimer)
             lifetime.abort()
             searchTask?.abort()
             socket?.close()

@@ -1,3 +1,5 @@
+import { moveQueueItem, startQueueDrag } from './queueDrag.ts'
+import { inviteQr } from './inviteQr.ts'
 import { createElement, useState } from '@navse200/my-react'
 import { Modal } from '../../components/modal/Modal.tsx'
 import { CopyLinkDialog } from '../../components/modal/CopyLinkDialog.tsx'
@@ -7,7 +9,6 @@ import { TrackDetails } from '../../components/music/TrackList.tsx'
 import { Icon } from '../../components/ui/Icon.tsx'
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton.tsx'
 import type { Track } from '../../types/domain.ts'
-import { trackCount } from '../music/catalog.ts'
 import { findOrCreateRoom, parseRoomInvite, roomPath, roomTitleError, type RoomSnapshot } from './api.ts'
 import type { RoomController } from './controller.ts'
 import '../../pages/CatalogPages.scss'
@@ -155,62 +156,85 @@ export function RoomEntryStatus({ retry }: { retry?: () => void }) {
 }
 
 function Invitation({ controller }: { controller: RoomController }) {
+    const link = controller.getInvite()
+    const qrPath = link ? inviteQr(link) : undefined
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
     return (
         <CopyLinkDialog
             title="Пригласить друзей"
-            link={controller.getInvite()}
-            description="Отправьте ссылку друзьям. Войти можно с аккаунтом 2une."
+            link={link}
+            qrPath={qrPath}
+            description={
+                local
+                    ? 'Эта ссылка работает только на этом компьютере. Для входа с телефона откройте сайт по сетевому адресу.'
+                    : qrPath
+                      ? 'Наведите камеру на QR-код или скопируйте ссылку. Для входа нужен аккаунт 2une.'
+                      : 'Скопируйте ссылку для входа в комнату.'
+            }
             label="Ссылка для гостей"
             copiedButtonLabel="Ссылка скопирована"
         />
     )
 }
 
-function TrackSearch({
-    controller,
-    open,
-    setOpen,
-}: {
-    controller: RoomController
-    open: boolean
-    setOpen: (open: boolean) => void
-}) {
+function TrackSearch({ controller, setOpen }: { controller: RoomController; setOpen: (open: boolean) => void }) {
     const { searchStatus, searchError, results, query } = controller.getState()
-    const showResults = open && Boolean(query.trim())
+    const showResults = Boolean(query.trim())
+    const { disconnected, notice } = controller.getState()
+    const close = () => {
+        setOpen(false)
+        requestAnimationFrame(() => document.getElementById('room-add-toggle')?.focus())
+    }
     return (
-        <div
+        <aside
             className="room-search room-search--overlay"
-            onFocusIn={event => {
-                if (event.target instanceof HTMLInputElement) setOpen(true)
-            }}
-            onClick={event => {
-                if (event.target instanceof HTMLInputElement) setOpen(true)
-            }}
-            onFocusOut={event => {
-                const search = event.currentTarget as HTMLElement
-                if (!event.relatedTarget || search.contains(event.relatedTarget as Node)) return
-                queueMicrotask(() => {
-                    if (search.isConnected && !search.contains(document.activeElement)) setOpen(false)
-                })
-            }}
+            aria-label="Поиск музыки"
             onKeyDown={event => {
-                if (showResults && event.key === 'Escape') {
+                if (event.key === 'Tab' && getComputedStyle(event.currentTarget as HTMLElement).position === 'fixed') {
+                    const panel = event.currentTarget as HTMLElement
+                    const targets = panel.querySelectorAll<HTMLElement>(
+                        'button:not(:disabled), input:not(:disabled), a[href]',
+                    )
+                    const first = targets[0]
+                    const last = targets[targets.length - 1]
+                    if (event.shiftKey && event.target === first) {
+                        event.preventDefault()
+                        last?.focus()
+                    } else if (!event.shiftKey && event.target === last) {
+                        event.preventDefault()
+                        first?.focus()
+                    }
+                }
+                if (event.key === 'Escape') {
                     event.preventDefault()
-                    const input = (event.currentTarget as HTMLElement).querySelector('input')
-                    input?.focus()
-                    setOpen(false)
+                    close()
                 }
             }}
         >
+            <div className="room-search__heading">
+                <h2>Добавить трек</h2>
+                <button type="button" className="room-control" aria-label="Закрыть поиск" onClick={close}>
+                    <Icon name="close" size={20} />
+                </button>
+            </div>
             <CatalogSearchField
                 query={query}
                 onChange={value => {
-                    setOpen(true)
                     controller.search(value)
                 }}
                 placeholder="Найти трек в каталоге"
                 label="Найти трек в каталоге"
             />
+            {disconnected && (
+                <p className="room-feedback" role="status">
+                    Восстанавливаем соединение…
+                </p>
+            )}
+            {notice && !disconnected && (
+                <p className="room-feedback" role="status">
+                    {notice}
+                </p>
+            )}
             {showResults && (
                 <div className="room-search__panel">
                     {searchStatus === 'loading' && (
@@ -239,47 +263,57 @@ function TrackSearch({
                     {results.length > 0 && (
                         <ul className="track-list room-list room-search-results" aria-label="Результаты поиска">
                             {results.map(track => (
-                                <li className="track-list__item" key={track.id}>
-                                    <TrackDetails track={track} />
-                                    <AddToRoom
-                                        controller={controller}
-                                        track={track}
-                                        onComplete={() => setOpen(false)}
-                                    />
-                                </li>
+                                <RoomAddTrack key={track.id} controller={controller} track={track} fromSearch />
                             ))}
                         </ul>
                     )}
                 </div>
             )}
-        </div>
+        </aside>
     )
 }
 
-function AddToRoom({
+function RoomAddTrack({
     controller,
     track,
-    onComplete,
+    fromSearch = false,
 }: {
     controller: RoomController
     track: Track
-    onComplete?: () => void
+    fromSearch?: boolean
 }) {
-    const { pending, disconnected } = controller.getState()
+    const { pending, disconnected, cooldown, room } = controller.getState()
+    const added = room?.queue.some(item => item.track.id === track.id)
+    const disabled = pending || disconnected || cooldown > 0
+    const selectable = fromSearch && !disabled
+    const add = () => void controller.add(track, fromSearch)
+
     return (
-        <button
-            className="catalog-button catalog-button--dark room-add"
-            type="button"
-            disabled={pending || disconnected}
-            aria-label={`Добавить «${track.title}» в очередь`}
-            onClick={() =>
-                void controller.add(track, Boolean(onComplete)).then(added => {
-                    if (added) onComplete?.()
-                })
-            }
+        <li
+            className={'track-list__item' + (selectable ? ' room-list__item--selectable' : '')}
+            tabIndex={fromSearch ? -1 : undefined}
+            onClick={event => {
+                if (selectable && !(event.target as Element).closest('button')) add()
+            }}
         >
-            Добавить в очередь
-        </button>
+            <div className="room-add__details">
+                <TrackDetails track={track} />
+                {added && (
+                    <small className="room-added">
+                        <Icon name="check" size={14} /> В очереди
+                    </small>
+                )}
+            </div>
+            <button
+                className="catalog-button catalog-button--dark room-add"
+                type="button"
+                disabled={disabled}
+                aria-label={cooldown ? `Подождите ${cooldown} с` : `Добавить «${track.title}» в очередь`}
+                onClick={add}
+            >
+                {cooldown ? `Через ${cooldown} с` : added ? 'Ещё раз' : 'Добавить'}
+            </button>
+        </li>
     )
 }
 
@@ -303,10 +337,7 @@ function RoomHistory({ controller }: { controller: RoomController }) {
             {history.length ? (
                 <ol className="track-list room-list room-history" aria-label="Прослушанные треки">
                     {history.map(item => (
-                        <li className="track-list__item" key={item.id}>
-                            <TrackDetails track={item.track} />
-                            <AddToRoom controller={controller} track={item.track} />
-                        </li>
+                        <RoomAddTrack key={item.id} controller={controller} track={item.track} />
                     ))}
                 </ol>
             ) : (
@@ -438,50 +469,55 @@ function RoomQueue({
     disabled: boolean
     controller: RoomController
 }) {
+    const canPlay = host && room.has_lease && !disabled
     const move = (index: number, offset: -1 | 1) => {
         const next = index + offset
         if (disabled || !host || next < 0 || next >= room.queue.length) return
-        const order = room.queue.map(item => item.id)
-        ;[order[index], order[next]] = [order[next], order[index]]
+        const order = moveQueueItem(
+            room.queue.map(item => item.id),
+            index,
+            next,
+        )
         void controller.reorder(order, room.revision)
     }
 
     return (
-        <ol className="track-list room-list" aria-label="Общая очередь">
+        <ol className="track-list room-list" aria-live="polite" aria-label="Общая очередь">
             {room.queue.map((item, index) => (
                 <li
                     key={item.id}
                     className={
                         'track-list__item' +
+                        (canPlay ? ' room-list__item--selectable' : '') +
                         (controller.getState().addedItem === item.id ? ' track-list__item--active' : '')
                     }
+                    onClick={event => {
+                        if (canPlay && !(event.target as Element).closest('button')) void controller.playQueued(item.id)
+                    }}
                 >
-                    <TrackDetails track={item.track} index={index} />
+                    <TrackDetails
+                        track={item.track}
+                        index={index}
+                        onSelect={canPlay ? () => void controller.playQueued(item.id) : undefined}
+                    />
                     <small className="room-list__author">{item.added_by}</small>
                     {(host || item.can_remove) && (
                         <div className="room-list__actions">
-                            {host && (
+                            {host && room.queue.length > 1 && (
                                 <button
-                                    className="room-control"
                                     type="button"
-                                    title="Переместить вверх"
-                                    aria-label={`Переместить «${item.track.title}» вверх`}
-                                    disabled={disabled || index === 0}
-                                    onClick={() => move(index, -1)}
+                                    className="room-control room-list__handle"
+                                    aria-label={`Перетащить «${item.track.title}». Стрелки вверх и вниз меняют позицию.`}
+                                    title="Перетащите трек или используйте стрелки"
+                                    disabled={disabled}
+                                    onPointerDown={event => startQueueDrag(event, controller, index)}
+                                    onKeyDown={event => {
+                                        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+                                        event.preventDefault()
+                                        move(index, event.key === 'ArrowUp' ? -1 : 1)
+                                    }}
                                 >
-                                    <Icon name="arrowUp" size={18} />
-                                </button>
-                            )}
-                            {host && (
-                                <button
-                                    className="room-control"
-                                    type="button"
-                                    title="Переместить вниз"
-                                    aria-label={`Переместить «${item.track.title}» вниз`}
-                                    disabled={disabled || index === room.queue.length - 1}
-                                    onClick={() => move(index, 1)}
-                                >
-                                    <Icon name="arrowDown" size={18} />
+                                    <Icon name="grip" size={19} />
                                 </button>
                             )}
                             <button
@@ -505,13 +541,24 @@ function RoomQueue({
 export function RoomPage({
     host,
     controller,
+    roomPlaybackSelected,
+    onSelectRoomPlayback,
     navigate,
 }: {
     host: boolean
     controller: RoomController
+    roomPlaybackSelected: boolean
+    onSelectRoomPlayback: () => void
     navigate: (url: string) => void
 }) {
     const [searchOpen, setSearchOpen] = useState(false)
+    const [more, setMore] = useState(false)
+    const openSearch = () => {
+        controller.clearError()
+        controller.setHistoryOpen(false)
+        setSearchOpen(true)
+        requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.room-search input')?.focus())
+    }
     const { access, room, pending, disconnected, playerBusy, error, playback, historyOpen, notice } =
         controller.getState()
 
@@ -583,21 +630,19 @@ export function RoomPage({
         <section
             className="room-page"
             onClick={event => {
-                if (searchOpen && !(event.target as Element | null)?.closest('.room-search--overlay')) {
-                    setSearchOpen(false)
-                }
+                if (more && !(event.target as Element)?.closest('.room-more')) setMore(false)
             }}
         >
             <header className="room-heading room-heading--with-actions">
                 <div>
                     <h1 tabIndex={-1}>{room.title}</h1>
                     <p>
-                        {room.guest_count + 1} в комнате
+                        {host ? 'Ведущий' : 'Гость'} · {room.guest_count + 1} в комнате
                         <span className="room-heading__output" role={host ? undefined : 'status'}>
-                            {host
-                                ? 'Звук с вашего устройства'
-                                : room.current && !room.playing
-                                  ? 'На паузе'
+                            {room.current && !room.playing
+                                ? 'На паузе'
+                                : host
+                                  ? 'Звук с вашего устройства'
                                   : 'Звук у ведущего'}
                         </span>
                     </p>
@@ -613,33 +658,59 @@ export function RoomPage({
                             Пригласить друзей
                         </button>
                     )}
-                    {host && (
-                        <button
-                            className="catalog-button catalog-button--dark room-toolbar__button room-toolbar__button--rename"
-                            type="button"
-                            aria-label="Переименовать"
-                            title="Переименовать комнату"
-                            onClick={() => {
-                                controller.clearError()
-                                modals.open(<RenameRoom controller={controller} />)
-                            }}
-                        >
-                            <Icon name="edit" size={17} />
-                            <span>Переименовать</span>
-                        </button>
-                    )}
-                    <button
-                        className="catalog-button room-toolbar__button room-toolbar__button--exit"
-                        type="button"
-                        aria-label={host ? 'Завершить комнату' : 'Выйти из комнаты'}
-                        onClick={() => {
-                            controller.clearError()
-                            modals.open(<FinishRoom controller={controller} navigate={navigate} />)
+                    <div
+                        className="room-more"
+                        onKeyDown={event => {
+                            if (event.key === 'Escape') {
+                                setMore(false)
+                                document.getElementById('room-more-toggle')?.focus()
+                            }
                         }}
                     >
-                        <Icon name={host ? 'stop' : 'exit'} size={17} />
-                        {host ? 'Завершить' : 'Выйти из комнаты'}
-                    </button>
+                        <button
+                            type="button"
+                            id="room-more-toggle"
+                            aria-label="Ещё"
+                            aria-expanded={more ? 'true' : 'false'}
+                            className="catalog-button catalog-button--dark room-toolbar__button"
+                            onClick={() => setMore(!more)}
+                        >
+                            <Icon name="more" size={20} />
+                        </button>
+                        {more && (
+                            <div className="room-more__panel">
+                                {host && (
+                                    <button
+                                        className="catalog-button catalog-button--dark room-toolbar__button room-toolbar__menu-item"
+                                        type="button"
+                                        aria-label="Переименовать"
+                                        title="Переименовать комнату"
+                                        onClick={() => {
+                                            setMore(false)
+                                            controller.clearError()
+                                            modals.open(<RenameRoom controller={controller} />)
+                                        }}
+                                    >
+                                        <Icon name="edit" size={17} />
+                                        <span>Переименовать</span>
+                                    </button>
+                                )}
+                                <button
+                                    className="catalog-button room-toolbar__button room-toolbar__button--exit"
+                                    type="button"
+                                    aria-label={host ? 'Завершить комнату' : 'Выйти из комнаты'}
+                                    onClick={() => {
+                                        setMore(false)
+                                        controller.clearError()
+                                        modals.open(<FinishRoom controller={controller} navigate={navigate} />)
+                                    }}
+                                >
+                                    <Icon name={host ? 'stop' : 'exit'} size={17} />
+                                    {host ? 'Завершить' : 'Выйти из комнаты'}
+                                </button>
+                            </div>
+                        )}
+                    </div>
                 </div>
             </header>
             {disconnected && (
@@ -647,12 +718,13 @@ export function RoomPage({
                     Связь с комнатой потеряна. Восстанавливаем соединение…
                 </p>
             )}
-            {host && playerBusy && (
+            {!disconnected && host && playerBusy && (
                 <p className="room-message" role="status">
-                    Звук комнаты уже воспроизводится в другой вкладке или на другом устройстве.
+                    Управление плеером открыто в другой вкладке или на другом устройстве. Закройте её, чтобы управлять
+                    музыкой здесь.
                 </p>
             )}
-            {!host && !room.host_online && (
+            {!disconnected && !host && !room.host_online && (
                 <p className="room-message" role="status">
                     Ведущий ещё не включил звук.
                 </p>
@@ -662,45 +734,91 @@ export function RoomPage({
                     {playback.error}
                 </p>
             )}
-            <section className="room-queue" aria-labelledby="room-queue-title">
-                <div className="room-queue__heading">
-                    <div>
-                        <h2 id="room-queue-title">{historyOpen ? 'История прослушивания' : 'Общая очередь'}</h2>
-                        {!historyOpen && <span className="room-feedback">{trackCount(room.queue.length)}</span>}
-                    </div>
-                    <button
-                        className="catalog-button catalog-button--dark"
-                        type="button"
-                        onClick={() => controller.setHistoryOpen(!historyOpen)}
-                    >
-                        {historyOpen ? 'Очередь' : 'История'}
-                    </button>
+            <section className="room-now" aria-label="Воспроизведение">
+                <div className="room-now__status">
+                    {room.current ? (room.playing ? 'Сейчас играет' : 'На паузе') : 'Сейчас ничего не играет'}
                 </div>
-                {!historyOpen && <TrackSearch controller={controller} open={searchOpen} setOpen={setSearchOpen} />}
-                {notice && (
-                    <p className="room-message room-message--notice" role="status">
-                        {notice}
-                    </p>
-                )}
-                {error && !modals.getState().content && (
-                    <p className="room-error" role="alert">
-                        {error}
-                    </p>
-                )}
-                {historyOpen ? (
-                    <RoomHistory controller={controller} />
-                ) : room.queue.length ? (
-                    <RoomQueue room={room} host={host} disabled={pending || disconnected} controller={controller} />
-                ) : (
-                    <div className="room-queue__empty">
-                        <Icon name="queue" size={22} />
-                        <div>
-                            <strong>Очередь пуста</strong>
-                            <p>Найдите трек и добавьте его в очередь.</p>
-                        </div>
-                    </div>
-                )}
+                {room.current && <TrackDetails track={room.current.track} />}
+                {!host && <p>Добавляйте треки в общую очередь. Воспроизведением управляет ведущий.</p>}
             </section>
+            <div className={searchOpen ? 'room-workspace room-workspace--search' : 'room-workspace'}>
+                <section className="room-queue" aria-label="Треки комнаты">
+                    <div className="room-queue__heading">
+                        <div className="room-tabs" role="group" aria-label="Список треков">
+                            <button
+                                type="button"
+                                aria-pressed={historyOpen ? 'false' : 'true'}
+                                onClick={() => controller.setHistoryOpen(false)}
+                            >
+                                Очередь · {room.queue.length}
+                            </button>
+                            <button
+                                type="button"
+                                aria-pressed={historyOpen ? 'true' : 'false'}
+                                onClick={() => controller.setHistoryOpen(true)}
+                            >
+                                История
+                            </button>
+                        </div>
+                        <button
+                            id="room-add-toggle"
+                            type="button"
+                            className="catalog-button"
+                            disabled={disconnected}
+                            aria-expanded={searchOpen ? 'true' : 'false'}
+                            onClick={openSearch}
+                        >
+                            Добавить трек
+                        </button>
+                    </div>
+                    {!roomPlaybackSelected && (!host || room.current || room.queue.length > 0) && (
+                        <div className="room-actions">
+                            <button
+                                className="catalog-button catalog-button--dark"
+                                type="button"
+                                disabled={host && (pending || disconnected || !room.has_lease)}
+                                onClick={host ? () => void controller.play() : onSelectRoomPlayback}
+                            >
+                                {host
+                                    ? room.current
+                                        ? 'Продолжить в комнате'
+                                        : 'Включить очередь комнаты'
+                                    : 'Плеер комнаты'}
+                            </button>
+                        </div>
+                    )}
+                    {notice && !searchOpen && (
+                        <p className="room-message room-message--notice" role="status">
+                            {notice}
+                        </p>
+                    )}
+                    {error && !modals.getState().content && (
+                        <p className="room-error" role="alert">
+                            {error}
+                        </p>
+                    )}
+                    {historyOpen ? (
+                        <RoomHistory controller={controller} />
+                    ) : room.queue.length ? (
+                        <RoomQueue room={room} host={host} disabled={pending || disconnected} controller={controller} />
+                    ) : (
+                        <div className="room-queue__empty">
+                            <Icon name="queue" size={24} />
+                            <strong>Очередь пуста</strong>
+                            <p>Добавьте музыку, которую хотите послушать вместе.</p>
+                            <button
+                                type="button"
+                                className="catalog-button catalog-button--dark"
+                                disabled={disconnected}
+                                onClick={openSearch}
+                            >
+                                Добавить первый трек
+                            </button>
+                        </div>
+                    )}
+                </section>
+                {searchOpen && <TrackSearch controller={controller} setOpen={setSearchOpen} />}
+            </div>
         </section>
     )
 }

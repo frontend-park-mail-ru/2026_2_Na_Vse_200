@@ -39,6 +39,8 @@ export interface User {
     id: EntityId
     display_name: string
     email?: string
+    email_verified?: boolean
+    emailNotice?: string
     avatar_url?: string | null
 }
 export type FieldErrors = Partial<Record<string, string>>
@@ -57,6 +59,7 @@ export interface HomePageProps {
     artists?: CollectionItem[]
     albums?: CollectionItem[]
     linkedTrackId?: Track['id']
+    revealLinkedTrack?: boolean
     activeTrack?: Track
     onTrackSelect?: (track: Track) => void
     tracksStatus?: CatalogStatus

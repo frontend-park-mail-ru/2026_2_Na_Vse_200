@@ -51,6 +51,7 @@ interface Props {
     }
     trackList: Pick<ArtistPageProps, 'tracksStatus' | 'tracksError' | 'onTracksRetry' | 'trackActions'> & {
         linkedTrackId?: Track['id']
+        revealLinkedTrack?: boolean
         activeTrack?: Track
         onTrackSelect: (track: Track) => void
     }
@@ -79,8 +80,13 @@ export function RoutePage({
 }: Props) {
     const { route, id, url } = location
     const { user, pending } = session
-    const { linkedTrackId, activeTrack, trackActions } = trackList
-    const collectionProps = { linkedTrackId, activeTrack, trackActions, onPlay }
+    const collectionProps = {
+        linkedTrackId: trackList.linkedTrackId,
+        revealLinkedTrack: trackList.revealLinkedTrack,
+        activeTrack: trackList.activeTrack,
+        trackActions: trackList.trackActions,
+        onPlay,
+    }
     const playlistNotice = library.notice?.href === url.pathname ? library.notice.message : ''
 
     switch (route) {
@@ -191,14 +197,18 @@ export function RoutePage({
             ) : (
                 <p role="status">Профиль не сохранён. Подключитесь к интернету и войдите.</p>
             )
+        case 'verify-email':
+        case 'forgot-password':
+        case 'reset-password':
         case 'login':
         case 'signup':
             return (
                 <fieldset className="offline-auth" disabled={offline}>
-                    {route === 'login' ? (
+                    {route !== 'signup' ? (
                         <AuthPage
-                            key="login"
+                            key={route}
                             mode="login"
+                            initialStep={route === 'login' ? undefined : route}
                             next={url.searchParams.get('next') ?? undefined}
                             notice={account.getNotice()}
                             onAuthenticated={account.authenticated}
@@ -208,7 +218,7 @@ export function RoutePage({
                             key="signup"
                             mode="signup"
                             next={url.searchParams.get('next') ?? undefined}
-                            onRegistered={account.authenticated}
+                            onRegistered={account.registered}
                         />
                     )}
                 </fieldset>

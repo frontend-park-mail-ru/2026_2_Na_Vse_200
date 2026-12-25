@@ -9,6 +9,7 @@ import { TrackCollectionPage } from './TrackCollectionPage.tsx'
 interface Props {
     trackActions: TrackActions
     linkedTrackId?: Track['id']
+    revealLinkedTrack?: boolean
     trackId?: string
     album: AlbumDetail | null
     status: CatalogStatus
@@ -21,6 +22,7 @@ interface Props {
 export function AlbumPage({
     trackId,
     linkedTrackId,
+    revealLinkedTrack,
     album,
     status,
     error,
@@ -36,6 +38,7 @@ export function AlbumPage({
                 kind="album"
                 albumId={album.id}
                 linkedTrackId={linkedTrackId}
+                revealLinkedTrack={revealLinkedTrack}
                 notice={trackId && linkedTrackId == null ? 'Трек из ссылки недоступен.' : undefined}
                 sharePath={albumHref(album.id)}
                 tracks={album.tracks}

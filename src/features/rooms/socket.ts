@@ -25,7 +25,23 @@ export function openRoomSocket(
         number,
         { resolve: (room?: RoomSnapshot) => void; reject: (error: Error) => void; timer: number }
     >()
-    const opening = window.setTimeout(() => socket.close(), 8000)
+    // A closing handshake can stall when the network disappears. Release callers immediately.
+    let finished = false
+    const disconnect = () => {
+        if (finished) return
+        finished = true
+        window.clearTimeout(opening)
+        socket.onmessage = null
+        socket.onclose = null
+        for (const entry of pending.values()) {
+            window.clearTimeout(entry.timer)
+            entry.reject(unavailable())
+        }
+        pending.clear()
+        socket.close()
+        onClose()
+    }
+    const opening = window.setTimeout(disconnect, 8000)
     let requestId = 0
 
     socket.onmessage = event => {
@@ -33,16 +49,16 @@ export function openRoomSocket(
         try {
             frame = JSON.parse(String(event.data))
         } catch {
-            socket.close()
+            disconnect()
             return
         }
         if (!isRecord(frame)) {
-            socket.close()
+            disconnect()
             return
         }
         const room = frame.room
         if (room !== undefined && !isSnapshot(room)) {
-            socket.close()
+            disconnect()
             return
         }
         window.clearTimeout(opening)
@@ -65,31 +81,28 @@ export function openRoomSocket(
             onError(problem)
         } else if (room) {
             onSnapshot(room)
-        } else socket.close()
+        } else disconnect()
     }
 
-    socket.onclose = () => {
-        window.clearTimeout(opening)
-        for (const entry of pending.values()) {
-            window.clearTimeout(entry.timer)
-            entry.reject(unavailable())
-        }
-        pending.clear()
-        onClose()
-    }
+    socket.onclose = disconnect
+    socket.onerror = disconnect
 
     return {
-        close: () => socket.close(),
+        close: disconnect,
         send(command: RoomCommand) {
             return new Promise<RoomSnapshot | undefined>((resolve, reject) => {
-                if (socket.readyState !== WebSocket.OPEN) {
+                if (finished || socket.readyState !== WebSocket.OPEN) {
                     reject(unavailable())
                     return
                 }
                 const id = ++requestId
-                const timer = window.setTimeout(() => socket.close(), 8000)
+                const timer = window.setTimeout(disconnect, 8000)
                 pending.set(id, { resolve, reject, timer })
-                socket.send(JSON.stringify({ ...command, request_id: id }))
+                try {
+                    socket.send(JSON.stringify({ ...command, request_id: id }))
+                } catch {
+                    disconnect()
+                }
             })
         },
     }
